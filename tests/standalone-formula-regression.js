@@ -41,14 +41,24 @@ for (const [input, expected] of [
   ['20 + 0.5 - 0.25', 20.25],
   ['1+2=3', 3],
   ['1+2=99', 3],
+  ['1,000+2', 1002],
+  ['1，234.5+5，678.25=6,912.75', 6912.75],
+  ['-1,200.50+2,000-300', 499.5],
+  ['1,000,000-2，000', 998000],
 ]) {
   assert.equal(parse(input).total, expected, input);
   passed += 1;
 }
 
-for (const input of ['1+2+', '1 2', '1+2=3=4', '1+0.123', '1,000+2', '1，2，3']) {
+for (const input of ['1+2+', '1 2', '1+2=3=4', '1+0.123', '1，2，3', '1,23+2', '1,2345+2']) {
   assert.ok(parse(input).error, `${input} should not be silently accepted`);
   passed += 1;
+}
+{
+  const text='1,234.50+6,789=8,023.50', parsed=parse(text);
+  assert.deepEqual(Array.from(parsed.termRanges, r=>text.slice(r.start,r.end)),['1,234.50','6,789']);
+  assert.equal(text.slice(parsed.declaredRange.start,parsed.declaredRange.end),'8,023.50');
+  assert.equal(parsed.declaredTotal,8023.5);
 }
 
 const signedFormulaSource = source.match(/^const signedMoneyFormula = .*;$/m);
@@ -62,6 +72,15 @@ assert.equal(parse(signedText).total, -72);
 passed += 1;
 
 console.log(`STANDALONE_FORMULA_REGRESSION passed=${passed} failed=0`);
+
+const stripStart=source.indexOf('function stripPastedFormulaThousands(');
+const stripEnd=source.indexOf("['standaloneCurrentFormula'",stripStart);
+assert.ok(stripStart>=0&&stripEnd>stripStart);
+const strip=vm.runInNewContext(`${source.slice(stripStart,stripEnd)}\nstripPastedFormulaThousands`);
+for(const [raw,expected] of [['1,234.50+6,789=8,023.50','1234.50+6789=8023.50'],['1，234+5，678','1234+5678'],['1000,000','1000000'],['1,23+2','1,23+2'],['1,2345+2','1,2345+2']]){
+  const field={value:raw,selectionStart:raw.length,selectionEnd:raw.length,setSelectionRange(a,b){this.selectionStart=a;this.selectionEnd=b;}};
+  strip(field,{inputType:'insertFromPaste'});assert.equal(field.value,expected);assert.equal(field.selectionStart,expected.length);
+}
 
 const compareStart = source.indexOf('function formulaComparison()');
 assert.ok(compareStart >= 0 && compareStart < start, 'ledger comparison is present');

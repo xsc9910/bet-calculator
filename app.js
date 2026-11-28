@@ -427,14 +427,12 @@ function formulaComparison() {
 
 function parseStandaloneFormula(value) {
   const raw = String(value || '');
-  const commaAt = raw.search(/[，,]/);
-  if (commaAt >= 0) return { error: '逗号可能表示千分位或分隔项，无法确定金额；请去掉千分位逗号，或把分隔逗号改成加号。', ranges: [{ start: commaAt, end: commaAt + 1 }] };
   const normalized = raw.replace(/＋/g, '+').replace(/[－−–—]/g, '-').replace(/＝/g, '=');
   if (!normalized.trim()) return null;
   const equalsAt = normalized.indexOf('=');
   const left = equalsAt < 0 ? normalized : normalized.slice(0, equalsAt);
   const right = equalsAt < 0 ? '' : normalized.slice(equalsAt + 1);
-  const matches = [...left.matchAll(/\d+(?:\.\d+)?/g)];
+  const matches = [...left.matchAll(/\d{1,3}(?:[,，]\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?/g)];
   const invalid = (message, start, end) => ({ error: message, ranges: [{ start, end: Math.max(start + 1, end) }] });
   if (!matches.length) return invalid('没有识别到金额数字，请输入加减算式或单个金额。', 0, raw.length);
 
@@ -452,7 +450,7 @@ function parseStandaloneFormula(value) {
     const decimals = match[0].split('.')[1] || '';
     if (decimals.length > 2) return invalid(`金额“${match[0]}”超过两位小数，请先确认。`, match.index, match.index + match[0].length);
     const sign = compact === '-' ? -1 : 1;
-    terms.push(sign * Number(match[0]));
+    terms.push(sign * Number(match[0].replace(/[,，]/g, '')));
     termRanges.push({ start: match.index, end: match.index + match[0].length });
     previousEnd = match.index + match[0].length;
   }
@@ -462,10 +460,10 @@ function parseStandaloneFormula(value) {
   let declaredTotal = null;
   let declaredRange = null;
   if (equalsAt >= 0) {
-    const declared = right.match(/^\s*([+-]?\d+(?:\.\d+)?)\s*(?:元|米|块)?\s*$/);
+    const declared = right.match(/^\s*([+-]?(?:\d{1,3}(?:[,，]\d{3})+|\d+)(?:\.\d+)?)\s*(?:元|米|块)?\s*$/);
     if (!declared) return invalid('等号后应只有一个金额；请删除多余文字或数字。', equalsAt + 1, raw.length);
     if ((declared[1].split('.')[1] || '').length > 2) return invalid('等号后的金额超过两位小数，请先确认。', equalsAt + 1, raw.length);
-    declaredTotal = Number(declared[1]);
+    declaredTotal = Number(declared[1].replace(/[,，]/g, ''));
     const offset = right.indexOf(declared[1]);
     declaredRange = { start: equalsAt + 1 + offset, end: equalsAt + 1 + offset + declared[1].length };
   }
@@ -603,8 +601,17 @@ function resizeStandaloneFormulaInputs() {
   });
 }
 
+function stripPastedFormulaThousands(field, event) {
+  const clean = value => value.replace(/(?<![\d,，])\d+(?:[,，]\d{3})+(?:\.\d+)?(?![\d,，])/g, amount => amount.replace(/[,，]/g, ''));
+  const raw=field.value, start=field.selectionStart, end=field.selectionEnd, next=clean(raw);
+  if(next===raw)return;
+  field.value=next;
+  if(Number.isInteger(start)&&Number.isInteger(end))field.setSelectionRange(clean(raw.slice(0,start)).length,clean(raw.slice(0,end)).length);
+}
+
 ['standaloneCurrentFormula', 'standaloneExternalFormula'].forEach(id => {
-  if ($(id)) $(id).oninput = () => {
+  if ($(id)) $(id).oninput = event => {
+    stripPastedFormulaThousands($(id), event);
     resizeStandaloneFormulaInputs();
     if (standaloneComparisonStarted) runStandaloneFormulaComparison();
   };
