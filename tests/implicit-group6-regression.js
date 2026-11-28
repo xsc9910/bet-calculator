@@ -9,6 +9,6 @@ for(const [marker,target,factor] of [['福','福彩',1],['体','体彩',1],['福
  assert.equal(wins.length,1,JSON.stringify({text,wins}));assert.equal(wins[0].stake,stake);assert.match(wins[0].match,/组六/);
  assert.equal(api.scanEntryForDraw({id:'x',original:text,amount:result.amount},target,'334').length,0);checks++;
 }
-const missing=api.autoCalculateBet('34569五米');assert.deepEqual([missing.amount,missing.confident],[5,false]);
+const missing=api.autoCalculateBet('34569五米');assert.deepEqual([missing.amount,missing.confident],[5,true]);
 const explicit=api.scanEntryForDraw({id:'x',original:'福34569组三五米',amount:5},'福彩','334');assert.equal(explicit.length,1,JSON.stringify({explicit,result:api.autoCalculateBet('福34569组三五米')}));
 console.log(`IMPLICIT_GROUP6 passed=${checks+2}`);

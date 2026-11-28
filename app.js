@@ -5219,7 +5219,7 @@ function findConcatenatedSingleNumbers(value) {
 }
 
 function normalizeAuditNotation(value) {
-  return normalizeShortClaimedTotals(value).replace(/\\(?=\s*\r?\n)/g, '').replace(/(?:福彩|福)(?:排列三|排三|排)(?![列三])|(?:排列三|排三|排)(?:福彩|福)/g, '福体').replace(/(?<!\d)(?:1|一)\s*定码/g, '一码定位').replace(/(?<!\d)(?:2|二|两)\s*定码/g, '两码定位').replace(/&#(?:x0?9|x20|9|32);|&nbsp;/gi, ' ').replace(/半\s*倍/g, ' 0.5倍')
+  return normalizeShortClaimedTotals(value).replace(/\\(?=\s*\r?\n)/g, '').replace(/(?:福彩|福)(?:排列三|排三|排)(?![列三])|(?:排列三|排三|排)(?:福彩|福)/g, '福体').replace(/定位\s*(?:2|二|两)\s*[第定]/g, '两码定位').replace(/(?<!\d)(?:1|一)\s*定码/g, '一码定位').replace(/(?<!\d)(?:2|二|两)\s*定码/g, '两码定位').replace(/&#(?:x0?9|x20|9|32);|&nbsp;/gi, ' ').replace(/半\s*倍/g, ' 0.5倍')
     .replace(/(福彩体彩|福体|福彩|体彩|排列三|排三|3\s*[Dd]|[福褔体體])\s*((?:\d{3}(?:[ \t、，,.。/+＋-]+\d{3})*)?)\s*([零〇一二两三四五六七八九十百]+|\d+(?:\.\d+)?)\s*(毛|角|元|米|块)?\s*[+＋]\s*([零〇一二两三四五六七八九十百]+|\d+(?:\.\d+)?)\s*(毛|角|元|米|块)/gi,
       (match, marker, numbers, direct, directUnit, group, groupUnit, offset, source) => numbers || /(?<!\d)\d{3}\s*$/.test(source.slice(0, offset))
         ? `${marker}${numbers ? ` ${numbers} ` : ''}直${direct}${directUnit || groupUnit}组${group}${groupUnit}` : match)
@@ -5374,6 +5374,10 @@ function parseSharedSingleDanDrag(text) {
 }
 
 function autoCalculateBet(text, allowCompound = true) {
+  if (!/(?:福彩体彩|福体|福彩|体彩|排列三|排三|3\s*[Dd]|三\s*[DdBb]|三[弟地]|[福褔体體排])/i.test(String(text))) {
+    const result=autoCalculateBet(`福 ${text}`,allowCompound);
+    return {...result,reasons:['未注明彩种，按默认福彩计算。',...(result.reasons||[])]};
+  }
   const concatenated = findConcatenatedSingleNumbers(text);
   if (concatenated.length) return { amount: '', claimed: extractClaimedAmount(normalizeChineseClaimedTotals(text)), confident: false,
     reasons: [`发现可能连写的单式号码：${concatenated.map(item => item.value).join('、')}。`],
@@ -6147,8 +6151,7 @@ function lotteryTargets(text) {
   if (welfare) targets.push('福彩');
   if (sports) targets.push('体彩');
   if (!targets.length) {
-    const sportsOnlyPlay = /转一?圈|跨度|\d\s*跨|粘边赖|全胆拖|胆\s*\d+\s*拖\s*\d+/.test(text);
-    targets.push(sportsOnlyPlay ? '体彩' : '福彩');
+    targets.push('福彩');
   }
   return targets;
 }
@@ -6334,6 +6337,7 @@ function parseStandaloneMultiGroupStakes(text) {
 
 function scanEntryForDraw(entry, lottery, draw) {
   let original = normalizeAuditNotation(entry.original || '');
+  if (!/(?:福彩体彩|福体|福彩|体彩|排列三|排三|3\s*[Dd]|三\s*[DdBb]|三[弟地]|[福褔体體排])/i.test(original)) original=`福 ${original}`;
   if (!/组三|组六/.test(original)) {
     original = original.replace(/((?:转圈|转子|全倒)\s*(?:直选|直|单)?\s*(?:各打|各|打)?)\s*0\.5\s*倍/g, '$1 1元');
   }
