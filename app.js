@@ -5285,10 +5285,11 @@ function parseDanAndUnspecifiedGroup3(text) {
     const body=(prefix?line.slice(prefix[0].length):line).trim();
     const dan=body.match(/^(?:([0-9])\s*的\s*胆|(?:独|毒)?胆(?:码)?\s*([0-9]))\s*[,，:：]?\s*(?:打|记|买)?\s*([零〇一二两三四五六七八九十百]+|\d+(?:\.\d+)?)\s*(倍|元|米|块|毛|角)?$/);
     const group=body.match(/^组三\s*[,，:：]?\s*(?:打|记|买)?\s*([零〇一二两三四五六七八九十百]+|\d+(?:\.\d+)?)\s*(倍|元|米|块|毛|角)?$/);
-    if(!dan&&!group)return null;
-    const number=dan?dan[3]:group[1],unit=dan?dan[4]:group[2],stake=chineseAmount(number)*(unit==='倍'?10:/毛|角/.test(unit||'')?0.1:1);
+    const category=body.match(/^和值\s*([大小单双])\s*[,，:：]?\s*(?:打|记|买)?\s*([零〇一二两三四五六七八九十百]+|\d+(?:\.\d+)?)\s*(元|米|块|毛|角)?$/);
+    if(!dan&&!group&&!category)return null;
+    const number=dan?dan[3]:group?group[1]:category[2],unit=dan?dan[4]:group?group[2]:category[3],stake=chineseAmount(number)*(unit==='倍'?10:/毛|角/.test(unit||'')?0.1:1);
     if(!(stake>0))return null;
-    parts.push({lottery,type:dan?'胆':'组三全包',selection:dan?(dan[1]||dan[2]):'',stake,amount:Number((stake*lotteryTargets(lottery).length).toFixed(2))});
+    parts.push({lottery,type:dan?'胆':group?'组三全包':`和值${category[1]}`,selection:dan?(dan[1]||dan[2]):'',stake,amount:Number((stake*lotteryTargets(lottery).length).toFixed(2))});
   }
   if(!parts.some(part=>part.type==='胆')||!parts.some(part=>part.type==='组三全包'))return null;
   return {parts,claimed:extractClaimedAmount(normalized)};
@@ -5393,8 +5394,8 @@ function autoCalculateBet(text, allowCompound = true) {
   if(sharedFly)return {amount:Number((sharedFly.selections.length*sharedFly.stake*(sharedFly.lottery?lotteryTargets(sharedFly.lottery).length:1)).toFixed(2)),claimed:sharedFly.claimed,confident:Boolean(sharedFly.lottery),
     reasons:[`双飞${sharedFly.selections.join('、')}各${sharedFly.stake}元`],...(sharedFly.lottery?{}:{needs:['请补充福彩或体彩，再记录或核奖。']})};
   const danGroup3Pack=parseDanAndUnspecifiedGroup3(text);
-  if(danGroup3Pack)return {amount:Number(danGroup3Pack.parts.reduce((sum,part)=>sum+part.amount,0).toFixed(2)),claimed:danGroup3Pack.claimed,confident:true,
-    reasons:[`逐项金额：${danGroup3Pack.parts.map(part=>`${part.lottery}${part.selection}${part.type}=${part.amount}元`).join('；')}`]};
+  if(danGroup3Pack){const category=danGroup3Pack.parts.some(part=>part.type.startsWith('和值'));return {amount:Number(danGroup3Pack.parts.reduce((sum,part)=>sum+part.amount,0).toFixed(2)),claimed:danGroup3Pack.claimed,confident:true,
+    reasons:[`逐项金额：${danGroup3Pack.parts.map(part=>`${part.lottery}${part.selection}${part.type}=${part.amount}元`).join('；')}`,...(category?['和值大小单双按原文金额计入；该玩法核奖规则尚未设置。']:[])]};}
   const directDashMoney=parseDirectNumberDashMoney(text);
   if(directDashMoney)return {amount:Number((directDashMoney.stake*lotteryTargets(directDashMoney.lottery).length).toFixed(2)),claimed:directDashMoney.claimed,confident:true,
     reasons:[`${directDashMoney.lottery}${directDashMoney.number}直选${directDashMoney.stake}元`]};
@@ -6360,6 +6361,7 @@ function scanEntryForDraw(entry, lottery, draw) {
   }
   const danGroup3Pack=parseDanAndUnspecifiedGroup3(original);
   if(danGroup3Pack&&/^\d{3}$/.test(draw))return danGroup3Pack.parts.flatMap((part,index)=>{
+    if(part.type.startsWith('和值'))return [];
     if(!lotteryTargets(part.lottery).includes(lottery))return [];
     const bet=part.type==='胆'?`${lottery}独胆${part.selection} ${part.stake}元`:`${lottery}组三全包${part.stake}元`;
     return scanEntryForDraw({...entry,original:bet,amount:part.stake,lotteries:[lottery]},lottery,draw).map(win=>({...win,id:`${win.id}-dan-pack-${index}`}));
