@@ -5234,6 +5234,17 @@ function normalizeAuditNotation(value) {
     .replace(/((?:元|米|块|毛|角|倍))\s*[,，]\s*(\d+(?:\.\d+)?)\s*$/, '$1 合计$2');
 }
 
+function parseImplicitSingleDirect(text) {
+  const normalized=normalizeChineseClaimedTotals(String(text));
+  const markerPattern=/福彩体彩|福体|福彩\s*3\s*[Dd]|福彩|体彩|排列三|排三|3\s*[Dd]|[福褔体體排]/gi;
+  const markers=normalized.match(markerPattern)||[];if(markers.length!==1)return null;
+  const body=normalized.replace(markerPattern,' ').replace(/(?:合计|总计|共计|一共|共|计)\s*[:：]?\s*\d+(?:\.\d+)?\s*(?:元|米|块)?\s*$/,'').trim().replace(/^[\s、，,:：]+/,'');
+  const match=body.match(/^(\d{3}(?:[\s、，,.。/\-]+\d{3})*)\s*(?:各打|各|打|记|买)?\s*([零〇一二两三四五六七八九十百]+|\d+(?:\.\d+)?)\s*(倍|元|米|块|毛|角)$/);
+  if(!match)return null;
+  const stake=chineseAmount(match[2])*(match[3]==='倍'?2:/毛|角/.test(match[3])?0.1:1);if(!(stake>0))return null;
+  return {lottery:markers[0],numbers:match[1].match(/\d{3}/g),stake,claimed:extractClaimedAmount(normalized)};
+}
+
 function parseAdjacentMultiGroups(text) {
   const normalized=normalizeChineseClaimedTotals(String(text));
   let rest=normalized.replace(/(?:合计|总计|共计|一共|共|计)\s*[:：]?\s*\d+(?:\.\d+)?\s*(?:元|米|块)?\s*$/,'').trim();
@@ -5387,6 +5398,9 @@ function autoCalculateBet(text, allowCompound = true) {
   if (missingSeparateRate) return { amount: '', claimed: extractClaimedAmount(normalizeChineseClaimedTotals(text)), confident: false,
     reasons: ['直选和组选分别列出，但后一项没有写清金额或倍数。'], needs: ['请补充后一项的额度；若两项共用同一金额，请写“直组各×元”。'] };
   text = normalizeAuditNotation(text);
+  const implicitDirect=parseImplicitSingleDirect(text);
+  if(implicitDirect)return {amount:Number((implicitDirect.numbers.length*implicitDirect.stake*lotteryTargets(implicitDirect.lottery).length).toFixed(2)),claimed:implicitDirect.claimed,confident:true,
+    reasons:[`未注明直组，按直选计算：${implicitDirect.numbers.join('、')}各${implicitDirect.stake}元`]};
   const adjacentMultiGroups=parseAdjacentMultiGroups(text);
   if(adjacentMultiGroups)return {amount:Number(adjacentMultiGroups.parts.reduce((sum,part)=>sum+part.amount,0).toFixed(2)),claimed:adjacentMultiGroups.claimed,confident:true,
     reasons:[`分段计算：${adjacentMultiGroups.parts.map(part=>`${part.lottery}${part.selection}${part.play}=${part.amount}元`).join('；')}`]};
@@ -6343,6 +6357,12 @@ function scanEntryForDraw(entry, lottery, draw) {
     original = original.replace(/((?:转圈|转子|全倒)\s*(?:直选|直|单)?\s*(?:各打|各|打)?)\s*0\.5\s*倍/g, '$1 1元');
   }
   entry = { ...entry, original };
+  const implicitDirect=parseImplicitSingleDirect(original);
+  if(implicitDirect&&/^\d{3}$/.test(draw)){
+    if(!lotteryTargets(implicitDirect.lottery).includes(lottery))return [];
+    const result=[];for(const number of implicitDirect.numbers)if(number===draw)result.push(makeWinningEntry(entry,lottery,plays.direct.name,number,implicitDirect.stake,plays.direct.prize/plays.direct.base,result.length));
+    return result;
+  }
   const adjacentMultiGroups=parseAdjacentMultiGroups(original);
   if(adjacentMultiGroups&&/^\d{3}$/.test(draw)){
     const drawDigits=[...new Set(draw)],result=[];
