@@ -5250,6 +5250,21 @@ function normalizeAuditNotation(value) {
     .replace(/((?:元|米|块|毛|角|倍))\s*[,，]\s*(\d+(?:\.\d+)?)\s*$/, '$1 合计$2');
 }
 
+function parseDirectMultiAndGroup6(text) {
+  const normalized=normalizeChineseClaimedTotals(String(text));
+  const markerPattern=/福彩体彩|福体|福彩\s*3\s*[Dd]|福彩|体彩|排列三|排三|3\s*[Dd]|[福褔体體排]/gi;
+  const markers=normalized.match(markerPattern)||[];if(markers.length!==1)return null;
+  const lottery=markers[0];
+  const body=normalized.replace(markerPattern,' ').replace(/(?:合计|总计|共计|一共|共|计)\s*[:：]?\s*\d+(?:\.\d+)?\s*(?:元|米|块)?\s*$/,'').replace(/[，,。；;：:]/g,' ').replace(/(?<=\d)\s*打(?=\s)/g,' ').trim();
+  const number='(\\d{4,10}(?:\\s+\\d{4,10})*)',playsText='(?:(?:复试|复式)\\s*(?:和|与|及|加)?\\s*组六|组六\\s*(?:和|与|及|加)\\s*(?:复试|复式))',rate='(各(?:打)?)?\\s*([零〇一二两三四五六七八九十百]+|\\d+(?:\\.\\d+)?)\\s*(倍|元|米|块|毛|角)';
+  let m=body.match(new RegExp(`^${number}\\s*${playsText}\\s*${rate}$`));
+  if(!m){const reverse=body.match(new RegExp(`^${playsText}\\s*${number}\\s*${rate}$`));if(!reverse)return null;m=reverse;}
+  const selections=m[1].match(/\d{4,10}/g),unique=selections.map(value=>new Set(value).size);
+  if(unique.some(size=>size<4)||(!m[2]&&m[4]!=='倍'))return null;
+  const stake=chineseAmount(m[3])*(m[4]==='倍'?10:/毛|角/.test(m[4])?0.1:1);if(!(stake>0))return null;
+  return {lottery,selections,stake,missingOdds:unique.some(size=>!plays.directMulti.prizeBySize[size]),claimed:extractClaimedAmount(normalized)};
+}
+
 function parseWildcardAndFlySections(text) {
   const normalized=normalizeChineseClaimedTotals(String(text)).replace(/&#(?:x0?9|x20|9|32);|&nbsp;/gi,' ').replace(/\\(?=\s*\r?\n)/g,'').replace(/\\\*/g,'*').replace(/\*/g,'X');
   const markerPattern=/福彩体彩|福体|福彩\s*3\s*[Dd]|福彩|体彩|排列三|排三|3\s*[Dd]|[福褔体體排]/gi;
@@ -5429,6 +5444,9 @@ function autoCalculateBet(text, allowCompound = true) {
   if (missingSeparateRate) return { amount: '', claimed: extractClaimedAmount(normalizeChineseClaimedTotals(text)), confident: false,
     reasons: ['直选和组选分别列出，但后一项没有写清金额或倍数。'], needs: ['请补充后一项的额度；若两项共用同一金额，请写“直组各×元”。'] };
   text = normalizeAuditNotation(text);
+  const directMultiGroup6=parseDirectMultiAndGroup6(text);
+  if(directMultiGroup6){const amount=Number((directMultiGroup6.selections.length*directMultiGroup6.stake*2*lotteryTargets(directMultiGroup6.lottery).length).toFixed(2));
+    return {amount,claimed:directMultiGroup6.claimed,confident:!directMultiGroup6.missingOdds,reasons:[`${directMultiGroup6.selections.join('、')}复式和组六各${directMultiGroup6.stake}元`],...(directMultiGroup6.missingOdds?{needs:['该位数的直选复式赔率未设置，请先核对赔率。']}:{})};}
   const wildcardFly=parseWildcardAndFlySections(text);
   if(wildcardFly){const factor=lotteryTargets(wildcardFly.lottery).length,amount=(wildcardFly.selections.length*wildcardFly.positionStake+wildcardFly.fly.length*wildcardFly.flyStake)*factor;
     return {amount:Number(amount.toFixed(2)),claimed:wildcardFly.claimed,confident:true,reasons:[`两码定位${wildcardFly.selections.length}注各${wildcardFly.positionStake}元；双飞${wildcardFly.fly.length}组各${wildcardFly.flyStake}元${factor===2?'，福彩体彩各算一次':''}`]};}
@@ -6392,6 +6410,17 @@ function scanEntryForDraw(entry, lottery, draw) {
     original = original.replace(/((?:转圈|转子|全倒)\s*(?:直选|直|单)?\s*(?:各打|各|打)?)\s*0\.5\s*倍/g, '$1 1元');
   }
   entry = { ...entry, original };
+  const directMultiGroup6=parseDirectMultiAndGroup6(original);
+  if(directMultiGroup6&&/^\d{3}$/.test(draw)){
+    if(!lotteryTargets(directMultiGroup6.lottery).includes(lottery)||directMultiGroup6.missingOdds)return [];
+    const result=[],drawSet=new Set(draw);
+    for(const selection of directMultiGroup6.selections){
+      const pool=[...new Set(selection)];if(![...draw].every(digit=>pool.includes(digit)))continue;
+      const directPrize=plays.directMulti.prizeBySize[pool.length];if(directPrize)result.push(makeWinningEntry(entry,lottery,`${pool.length}码直选复式`,selection,directMultiGroup6.stake,directPrize/plays.directMulti.base,result.length));
+      const groupPrize=plays.group6Multi.prizeBySize[pool.length];if(drawSet.size===3&&groupPrize)result.push(makeWinningEntry(entry,lottery,`${pool.length}码组六`,selection,directMultiGroup6.stake,groupPrize/plays.group6Multi.base,result.length));
+    }
+    return result;
+  }
   const wildcardFly=parseWildcardAndFlySections(original);
   if(wildcardFly&&/^\d{3}$/.test(draw)){
     if(!lotteryTargets(wildcardFly.lottery).includes(lottery))return [];
