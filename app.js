@@ -5455,6 +5455,19 @@ function calculateCountedListWithTrailingPlay(text) {
   return {amount,claimed,confident:true,numbers,lottery:play[1],rate,direct:both || !/组/.test(play[2]),group:both || /组/.test(play[2]),reasons:[`${numbers.length}注${both ? '直选和组选各' : /组/.test(play[2]) ? '组选各' : '直选各'}${rate}元${lotteryTargets(play[1]).length === 2 ? '，福彩体彩各算一次' : ''}`]};
 }
 
+function parseSharedThreeGroupPlays(value) {
+  const text = normalizeAuditNotation(String(value));
+  const marker = '(福彩体彩|福体|福彩|体彩|排列三|排三|3\\s*[Dd]|[福褔体體排])';
+  const re = new RegExp(`^\\s*${marker}\\s*[,，:：]?\\s*(\\d{3,9})\\s*((?:(?:组六|组三|复试|复式)[\\s、，,]*){3})各(?:打|记|买)?\\s*([零〇一二两三四五六七八九十百]+|\\d+(?:\\.\\d+)?)\\s*(元|米|块|毛|角)(?:\\s*[,，]\\s*(?:(?:合计|总计|共计|一共|共)\\s*)?(\\d+(?:\\.\\d+)?)\\s*(?:元|米|块)?)?\\s*$`, 'i');
+  const match = text.match(re); if (!match) return null;
+  const labels = match[3].match(/组六|组三|复试|复式/g).map(label => /复/.test(label) ? '复式' : label);
+  if (new Set(labels).size !== 3) return null;
+  const selection = match[2], size = new Set(selection).size;
+  if (selection.length !== size || size < 3 || !plays.group3Multi.prizeBySize[size] || (size > 3 && (!plays.directMulti.prizeBySize[size] || !plays.group6Multi.prizeBySize[size]))) return null;
+  const stake = chineseAmount(match[4]) * (/毛|角/.test(match[5]) ? 0.1 : 1);
+  return {lottery:match[1],selection,size,stake,claimed:match[6] == null ? '' : Number(match[6])};
+}
+
 function autoCalculateBet(text, allowCompound = true) {
   if (!/(?:福彩体彩|福体|福彩|体彩|排列三|排三|3\s*[Dd]|三\s*[DdBb]|三[弟地]|[福褔体體排])/i.test(String(text))) {
     const result=autoCalculateBet(`福 ${text}`,allowCompound);
@@ -5468,6 +5481,9 @@ function autoCalculateBet(text, allowCompound = true) {
   if (missingSeparateRate) return { amount: '', claimed: extractClaimedAmount(normalizeChineseClaimedTotals(text)), confident: false,
     reasons: ['直选和组选分别列出，但后一项没有写清金额或倍数。'], needs: ['请补充后一项的额度；若两项共用同一金额，请写“直组各×元”。'] };
   text = normalizeAuditNotation(text);
+  const sharedThreePlays = parseSharedThreeGroupPlays(text);
+  if (sharedThreePlays) return {amount:Number((sharedThreePlays.stake * 3 * lotteryTargets(sharedThreePlays.lottery).length).toFixed(2)),claimed:sharedThreePlays.claimed,confident:true,
+    reasons:[`${sharedThreePlays.selection}组六、组三、复式各${sharedThreePlays.stake}元${lotteryTargets(sharedThreePlays.lottery).length === 2 ? '，福彩体彩各算一次' : ''}`]};
   const countedListWithTrailingPlay = calculateCountedListWithTrailingPlay(text);
   if (countedListWithTrailingPlay) return countedListWithTrailingPlay;
   const directMultiGroup6=parseDirectMultiAndGroup6(text);
@@ -6436,6 +6452,25 @@ function scanEntryForDraw(entry, lottery, draw) {
     original = original.replace(/((?:转圈|转子|全倒)\s*(?:直选|直|单)?\s*(?:各打|各|打)?)\s*0\.5\s*倍/g, '$1 1元');
   }
   entry = { ...entry, original };
+  const sharedThreePlays = parseSharedThreeGroupPlays(original);
+  if (sharedThreePlays && /^\d{3}$/.test(draw)) {
+    if (!lotteryTargets(sharedThreePlays.lottery).includes(lottery)) return [];
+    const {selection,size,stake} = sharedThreePlays;
+    const digits = new Set(draw), covered = [...digits].every(digit => selection.includes(digit));
+    if (!covered) return [];
+    const wins = [];
+    if (size === 3) {
+      if (digits.size === 3) {
+        wins.push(makeWinningEntry(entry,lottery,plays.circle6.name,selection,stake,plays.circle6.prize/plays.circle6.baseBySize[3],wins.length));
+        wins.push(makeWinningEntry(entry,lottery,plays.group6.name,selection,stake,plays.group6.prize/plays.group6.base,wins.length));
+      }
+    } else {
+      wins.push(makeWinningEntry(entry,lottery,`${size}码直选复式`,selection,stake,plays.directMulti.prizeBySize[size]/plays.directMulti.base,wins.length));
+      if (digits.size === 3) wins.push(makeWinningEntry(entry,lottery,`${size}码组六`,selection,stake,plays.group6Multi.prizeBySize[size]/plays.group6Multi.base,wins.length));
+    }
+    if (digits.size === 2) wins.push(makeWinningEntry(entry,lottery,`${size}码组三`,selection,stake,plays.group3Multi.prizeBySize[size]/plays.group3Multi.base,wins.length));
+    return wins;
+  }
   const countedList = calculateCountedListWithTrailingPlay(original);
   if (countedList && /^\d{3}$/.test(draw)) {
     if (!countedList.confident || !lotteryTargets(countedList.lottery).includes(lottery)) return [];
