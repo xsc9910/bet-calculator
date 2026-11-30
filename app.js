@@ -5433,6 +5433,27 @@ function parseSharedSingleDanDrag(text) {
     reasons: [`${digits.map(digit => `${digit}拖${match[3]}`).join('、')}各${stake}元${match[4] ? `，${match[4]}` : '；未注明组三或组六，中奖玩法待确认'}`] };
 }
 
+function calculateCountedListWithTrailingPlay(text) {
+  const lines = String(text).split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  if (lines.length < 3) return null;
+  const claimed = extractClaimedAmount(normalizeChineseClaimedTotals(text));
+  if (/^(?:合计|总计|共计|一共|共|计)\s*[:：]?\s*\d+(?:\.\d+)?\s*(?:元|米|块)?$/.test(lines.at(-1))) lines.pop();
+  if (lines.length < 3) return null;
+  const count = lines.at(-2).match(/^(?:(\d+)\s*注|注\s*[:：]?\s*(\d+))$/);
+  const play = lines.at(-1).match(/^(福彩体彩|福体|福彩|体彩|排列三|排三|3\s*[Dd]|[福褔体體排])\s*(直选|组选|直组|单组|组选直选|直选组选|直|单|组)\s*(?:各(?:打)?|打)?\s*(\d+(?:\.\d+)?)\s*(元|米|块|毛|角|倍)$/i);
+  if (!count || !play) return null;
+  const source = lines.slice(0, -2).join(' ');
+  if (!/^\d{3}(?:[\s、，,.。/\-]+\d{3})*[\s、，,.。/\-]*$/.test(source)) return null;
+  const numbers = source.match(/\d{3}/g) || [];
+  const statedCount = Number(count[1] || count[2]);
+  if (numbers.length !== statedCount) return {amount:'',claimed,confident:false,
+    reasons:[`原文写${statedCount}注，实际找到${numbers.length}个号码。`],needs:['请核对号码和注数。']};
+  const rate = Number(play[3]) * (play[4] === '倍' ? 2 : /毛|角/.test(play[4]) ? 0.1 : 1);
+  const both = /直组|单组|组选直选|直选组选/.test(play[2]);
+  const amount = Number((numbers.length * rate * (both ? 2 : 1) * lotteryTargets(play[1]).length).toFixed(2));
+  return {amount,claimed,confident:true,numbers,lottery:play[1],rate,direct:both || !/组/.test(play[2]),group:both || /组/.test(play[2]),reasons:[`${numbers.length}注${both ? '直选和组选各' : /组/.test(play[2]) ? '组选各' : '直选各'}${rate}元${lotteryTargets(play[1]).length === 2 ? '，福彩体彩各算一次' : ''}`]};
+}
+
 function autoCalculateBet(text, allowCompound = true) {
   if (!/(?:福彩体彩|福体|福彩|体彩|排列三|排三|3\s*[Dd]|三\s*[DdBb]|三[弟地]|[福褔体體排])/i.test(String(text))) {
     const result=autoCalculateBet(`福 ${text}`,allowCompound);
@@ -5446,6 +5467,8 @@ function autoCalculateBet(text, allowCompound = true) {
   if (missingSeparateRate) return { amount: '', claimed: extractClaimedAmount(normalizeChineseClaimedTotals(text)), confident: false,
     reasons: ['直选和组选分别列出，但后一项没有写清金额或倍数。'], needs: ['请补充后一项的额度；若两项共用同一金额，请写“直组各×元”。'] };
   text = normalizeAuditNotation(text);
+  const countedListWithTrailingPlay = calculateCountedListWithTrailingPlay(text);
+  if (countedListWithTrailingPlay) return countedListWithTrailingPlay;
   const directMultiGroup6=parseDirectMultiAndGroup6(text);
   if(directMultiGroup6){const amount=Number((directMultiGroup6.selections.length*directMultiGroup6.stake*2*lotteryTargets(directMultiGroup6.lottery).length).toFixed(2));
     return {amount,claimed:directMultiGroup6.claimed,confident:!directMultiGroup6.missingOdds,reasons:[`${directMultiGroup6.selections.join('、')}复式和组六各${directMultiGroup6.stake}元`],...(directMultiGroup6.missingOdds?{needs:['该位数的直选复式赔率未设置，请先核对赔率。']}:{})};}
@@ -6412,6 +6435,19 @@ function scanEntryForDraw(entry, lottery, draw) {
     original = original.replace(/((?:转圈|转子|全倒)\s*(?:直选|直|单)?\s*(?:各打|各|打)?)\s*0\.5\s*倍/g, '$1 1元');
   }
   entry = { ...entry, original };
+  const countedList = calculateCountedListWithTrailingPlay(original);
+  if (countedList && /^\d{3}$/.test(draw)) {
+    if (!countedList.confident || !lotteryTargets(countedList.lottery).includes(lottery)) return [];
+    const wins = [], sortedDraw = [...draw].sort().join(''), size = new Set(draw).size;
+    for (const number of countedList.numbers) {
+      if (countedList.direct && number === draw) wins.push(makeWinningEntry(entry,lottery,plays.direct.name,number,countedList.rate,plays.direct.prize/plays.direct.base,wins.length));
+      if (countedList.group && size > 1 && [...number].sort().join('') === sortedDraw) {
+        const groupPlay = size === 2 ? plays.group3 : plays.group6;
+        wins.push(makeWinningEntry(entry,lottery,groupPlay.name,number,countedList.rate,groupPlay.prize/groupPlay.base,wins.length));
+      }
+    }
+    return wins;
+  }
   const directMultiGroup6=parseDirectMultiAndGroup6(original);
   if(directMultiGroup6&&/^\d{3}$/.test(draw)){
     if(!lotteryTargets(directMultiGroup6.lottery).includes(lottery)||directMultiGroup6.missingOdds)return [];
