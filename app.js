@@ -876,6 +876,8 @@ function normalizedSingleBetNumberSource(text) {
   const withoutTotals = normalizeStatedArithmeticTotals(normalizeDotDelimitedMultiplier(text))
     .replace(/(福彩|[福褔]|体彩|[体體])\s*家\s*\d+(?=\s*(?:直选|直|组选|组|单))/g, '$1 ')
     .replace(/(?:合计|总计|共计|一共|共|计)\s*[：:]?\s*\d+(?:\.\d+)?\s*(?:毛|角|元|米|块|注)?/g, ' ')
+    // “注15”是注数说明，先移除它，避免上一行末尾号码被误当成“239注”。
+    .replace(/(?<!\d)注\s*[:：=＝]?\s*\d+/g, ' ')
     .replace(/(?<!\d)\d+\s*注/g, ' ')
     .replace(/(?:注数|总注数)\s*[:：=＝]?\s*\d+/g, ' ')
     .replace(/(?<!\d)\d+\s*期/g, ' ')
