@@ -5508,6 +5508,19 @@ function parseSharedDanRateAndDigits(value) {
   return null;
 }
 
+function parseEachBareTwoCodeFly(value) {
+  const text=normalizeAuditNotation(String(value));
+  const marker='(福彩体彩|福体|福彩|体彩|排列三|排三|3\\s*[Dd]|[福褔体體排])';
+  const codes='(\\d{2}(?:[\\s\\p{P}\\p{S}]+\\d{2})*)';
+  const price='([零〇一二两三四五六七八九十百]+|\\d+(?:\\.\\d+)?)\\s*(倍|元|米|块|毛|角)?';
+  const end='(?:\\s*[,，]?\\s*(?:合计|总计|共计|一共|共)\\s*(\\d+(?:\\.\\d+)?)\\s*(?:元|米|块)?)?\\s*$';
+  const m=text.match(new RegExp(`^\\s*${marker}\\s*${codes}\\s*(?:双飞|飞)?\\s*(?:各|个|每个|每注)\\s*(?:打|记|买)\\s*${price}${end}`,'iu'));
+  if(!m)return null;
+  const selections=m[2].match(/\d{2}/g);
+  const stake=chineseAmount(m[3])*(m[4]==='倍'?10:/毛|角/.test(m[4]||'')?0.1:1);
+  return {lottery:m[1],selections,stake,claimed:m[5]==null?'':Number(m[5])};
+}
+
 function autoCalculateBet(text, allowCompound = true) {
   if (!/(?:福彩体彩|福体|福彩|体彩|排列三|排三|3\s*[Dd]|三\s*[DdBb]|三[弟地]|[福褔体體排])/i.test(String(text))) {
     const result=autoCalculateBet(`福 ${text}`,allowCompound);
@@ -5521,6 +5534,9 @@ function autoCalculateBet(text, allowCompound = true) {
   if (missingSeparateRate) return { amount: '', claimed: extractClaimedAmount(normalizeChineseClaimedTotals(text)), confident: false,
     reasons: ['直选和组选分别列出，但后一项没有写清金额或倍数。'], needs: ['请补充后一项的额度；若两项共用同一金额，请写“直组各×元”。'] };
   text = normalizeAuditNotation(text);
+  const eachBareFly=parseEachBareTwoCodeFly(text);
+  if(eachBareFly)return {amount:Number((eachBareFly.selections.length*eachBareFly.stake*lotteryTargets(eachBareFly.lottery).length).toFixed(2)),claimed:eachBareFly.claimed,confident:true,
+    reasons:[`双飞${eachBareFly.selections.join('、')}各${eachBareFly.stake}元${lotteryTargets(eachBareFly.lottery).length===2?'，福彩体彩各算一次':''}`]};
   const sharedDanRate = parseSharedDanRateAndDigits(text);
   if (sharedDanRate) return {amount:Number((sharedDanRate.digits.length*sharedDanRate.stake*lotteryTargets(sharedDanRate.lottery).length).toFixed(2)),claimed:sharedDanRate.claimed,confident:true,
     reasons:[`独胆${sharedDanRate.digits.join('、')}各${sharedDanRate.stake}元${lotteryTargets(sharedDanRate.lottery).length===2?'，福彩体彩各算一次':''}`]};
@@ -6498,6 +6514,12 @@ function scanEntryForDraw(entry, lottery, draw) {
     original = original.replace(/((?:转圈|转子|全倒)\s*(?:直选|直|单)?\s*(?:各打|各|打)?)\s*0\.5\s*倍/g, '$1 1元');
   }
   entry = { ...entry, original };
+  const eachBareFly=parseEachBareTwoCodeFly(original);
+  if(eachBareFly&&/^\d{3}$/.test(draw)){
+    if(!lotteryTargets(eachBareFly.lottery).includes(lottery))return [];
+    const wins=[];for(const pair of eachBareFly.selections)if([...pair].every(digit=>draw.includes(digit)))wins.push(makeWinningEntry(entry,lottery,plays.doubleFly.name,pair,eachBareFly.stake,plays.doubleFly.prize/plays.doubleFly.base,wins.length));
+    return wins;
+  }
   const sharedDanRate = parseSharedDanRateAndDigits(original);
   if (sharedDanRate && /^\d{3}$/.test(draw)) {
     if (!lotteryTargets(sharedDanRate.lottery).includes(lottery)) return [];
