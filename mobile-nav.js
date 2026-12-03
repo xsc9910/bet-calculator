@@ -9,7 +9,14 @@
     var warning = document.createElement('div');
     warning.setAttribute('role', 'alert');
     warning.className = 'mobile-load-warning';
-    warning.textContent = '计算功能未能加载。请在微信右上角选择“在浏览器打开”，或刷新页面后重试。';
+    var diagnostic = window.lotteryStartupDiagnostics || { issues: [], error: '' };
+    if (diagnostic.issues.length) {
+      warning.textContent = '计算功能未能加载：当前浏览器不支持或不允许“' + diagnostic.issues.join('、') + '”。请查看 iOS 版本并更新系统；如涉及本地存储，请关闭无痕模式并允许网站保存数据。';
+    } else if (diagnostic.error) {
+      warning.textContent = '计算功能未能加载：' + diagnostic.error + '。请截图此提示，以便排查。';
+    } else {
+      warning.textContent = '计算功能未能加载，暂时不要录入。请刷新页面；如仍显示此提示，请截图发给我排查。';
+    }
     nav.parentNode.insertBefore(warning, nav);
   }
 
