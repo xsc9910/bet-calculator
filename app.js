@@ -5227,6 +5227,8 @@ function findConcatenatedSingleNumbers(value) {
       if (token[0].length < 4) continue;
       const start = token.index, end = start + token[0].length;
       const before = line.slice(Math.max(0, start - 10), start), after = line.slice(end);
+      // “合3590”是尾部合计，不是连写号码；仅在合计确实位于段尾时豁免。
+      if (/(?<![总合])合\s*[:：]?\s*$/.test(before) && /^\s*(?:元|米|块)?\s*(?:(?:福彩|福体|福彩体彩|福|体彩|体|排列三|排三|排|3\s*[Dd])\s*)?(?:$|[！!；;。])/.test(after)) continue;
       if (/^\s*(?:年|月|日|时|分|秒|注|倍|元|米|块|毛|角|期)/.test(after) || /(?:合计|总计|共计|金额|百位|十位|个位|定位|拖|托)\s*[:：]?\s*$/.test(before)) continue;
       if (/^\s*(?:(?:\d{4,10})[ \t、，,.。/+-]*)*(?:组六|组三|复式|复试|拖|托|定位)/.test(after) || /^\s*(?:[零〇一二两三四五六七八九十百]+|\d+(?:\.\d+)?)\s*(?:元|米|块|毛|角|倍)\s*(?:组六|组三|复式|复试)/.test(after) || /(?:组六|组三|复式|复试|拖|托|定位|百位|十位|个位)\s*[:：]?\s*$/.test(before)) continue;
       found.push({ start: offset + start, end: offset + end, value: token[0], suggestion: token[0].length % 3 === 0 ? token[0].match(/\d{3}/g).join(' ') : '' });
