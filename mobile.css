@@ -1,4 +1,5 @@
 /* Phone layout shares the calculator and data model with the desktop page. */
+.mobile-load-warning { margin: 12px 0; padding: 12px; border: 1px solid #d79089; border-radius: 7px; background: #fff0ed; color: #9d201b; font-weight: 700; line-height: 1.6; }
 @media (max-width: 760px) {
   body { font-size: 15px; -webkit-text-size-adjust: 100%; }
   .topbar { gap: 14px; padding: 16px 16px 18px; }
@@ -13,7 +14,7 @@
   .metric span { font-size: 11px; line-height: 1.3; }
   .metric strong { margin-top: 6px; font-size: clamp(17px, 5.2vw, 25px); overflow-wrap: anywhere; }
   .metric small { display: none; }
-  .tabs { position: sticky; top: 0; z-index: 10; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin: 14px 0; padding: 5px; border: 1px solid var(--line); border-radius: 10px; background: #e9eeeb; }
+  .tabs { position: sticky; top: 0; z-index: 10; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin: 14px 0; padding: 5px; border: 1px solid var(--line); border-radius: 10px; background: #e9eeeb; touch-action: manipulation; }
   .tabs .tab { min-width: 0; min-height: 43px; margin: 0; padding: 7px 3px; border: 0; border-radius: 7px; font-size: 13px; text-align: center; white-space: nowrap; }
   .tabs .tab.active { background: white; color: var(--green); box-shadow: 0 2px 7px rgba(20,36,29,.12); }
   .panel-head { gap: 12px; margin-bottom: 13px; }
