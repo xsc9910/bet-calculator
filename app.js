@@ -5508,6 +5508,19 @@ function parseListRateBeforePlayWithTotal(value) {
   return {lottery:m[1],numbers,stake,group:/组/.test(m[5]),claimed:Number(m[6])};
 }
 
+function parseCompactDanAndLeopard(value) {
+  const text=normalizeAuditNotation(String(value));
+  const marker='(福彩体彩|福体|福彩|体彩|排列三|排三|3\\s*[Dd]|[福褔体體排])';
+  const rate='([零〇一二两三四五六七八九十百]+|\\d+(?:\\.\\d+)?)\\s*(倍|元|米|块|毛|角)?';
+  const end='(?:\\s*[,，]?\\s*(?:合计|总计|共计|一共|共)\\s*(\\d+(?:\\.\\d+)?)\\s*(?:元|米|块)?)?\\s*$';
+  let m=text.match(new RegExp(`^\\s*${marker}\\s*(\\d{2,10})\\s*(?:独胆|胆码|胆)\\s*各(?:打|记|买)?\\s*${rate}${end}`,'i'));
+  if(m){const stake=chineseAmount(m[3])*(m[4]==='倍'?10:/毛|角/.test(m[4]||'')?0.1:1);return {lottery:m[1],type:'dan',digits:[...m[2]],stake,claimed:m[5]==null?'':Number(m[5])};}
+  m=text.match(new RegExp(`^\\s*${marker}\\s*豹子全包\\s*(各(?:打|记|买)?|打|记|买)?\\s*${rate}${end}`,'i'));
+  if(!m)return null;
+  const stake=chineseAmount(m[3])*(m[4]==='倍'?20:/毛|角/.test(m[4]||'')?0.1:1)*(m[2]?.startsWith('各')&&m[4]!=='倍'?10:1);
+  return {lottery:m[1],type:'leopard',stake,claimed:m[5]==null?'':Number(m[5])};
+}
+
 function parseSharedDanRateAndDigits(value) {
   const text=normalizeAuditNotation(String(value));
   const lottery='(福彩体彩|福体|福彩|体彩|排列三|排三|3\\s*[Dd]|[福褔体體排])';
@@ -5834,6 +5847,9 @@ function autoCalculateBet(text, allowCompound = true) {
   if (missingSeparateRate) return { amount: '', claimed: extractClaimedAmount(normalizeChineseClaimedTotals(text)), confident: false,
     reasons: ['直选和组选分别列出，但后一项没有写清金额或倍数。'], needs: ['请补充后一项的额度；若两项共用同一金额，请写“直组各×元”。'] };
   text = normalizeAuditNotation(text);
+  const compactDanLeopard=parseCompactDanAndLeopard(text);
+  if(compactDanLeopard){const count=compactDanLeopard.type==='dan'?compactDanLeopard.digits.length:1;
+    return {amount:Number((count*compactDanLeopard.stake*lotteryTargets(compactDanLeopard.lottery).length).toFixed(2)),claimed:compactDanLeopard.claimed,confident:true,reasons:[compactDanLeopard.type==='dan'?`独胆${compactDanLeopard.digits.join('、')}各${compactDanLeopard.stake}元`:`豹子全包${compactDanLeopard.stake}元`]};}
   const positionMulti=parseSeparatePositionMulti(text);
   if(positionMulti?.incomplete)return {amount:'',claimed:positionMulti.claimed,confident:false,reasons:['分彩种定位号码或每注金额不完整。'],needs:['请核对每段百、十、个位及金额。']};
   if(positionMulti)return {amount:Number(positionMulti.parts.reduce((sum,p)=>sum+p.positions.百.length*p.positions.十.length*p.positions.个.length*p.stake*lotteryTargets(p.lottery).length,0).toFixed(2)),claimed:positionMulti.claimed,confident:true,reasons:positionMulti.parts.map(p=>`${p.lottery}定位复式${p.positions.百.length}×${p.positions.十.length}×${p.positions.个.length}注，每注${p.stake}元`)};
@@ -6858,6 +6874,13 @@ function scanEntryForDraw(entry, lottery, draw) {
     original = original.replace(/((?:转圈|转子|全倒)\s*(?:直选|直|单)?\s*(?:各打|各|打)?)\s*0\.5\s*倍/g, '$1 1元');
   }
   entry = { ...entry, original };
+  const compactDanLeopard=parseCompactDanAndLeopard(original);
+  if(compactDanLeopard&&/^\d{3}$/.test(draw)){
+    if(!lotteryTargets(compactDanLeopard.lottery).includes(lottery))return [];const wins=[];
+    if(compactDanLeopard.type==='dan'){for(const digit of compactDanLeopard.digits)if(draw.includes(digit))wins.push(makeWinningEntry(entry,lottery,plays.singleDigit.name,digit,compactDanLeopard.stake,plays.singleDigit.prize/plays.singleDigit.base,wins.length));}
+    else if(new Set(draw).size===1)wins.push(makeWinningEntry(entry,lottery,plays.leopardPack.name,draw,compactDanLeopard.stake,plays.leopardPack.prize/plays.leopardPack.base,0));
+    return wins;
+  }
   const positionMulti=parseSeparatePositionMulti(original);
   if(positionMulti&&/^\d{3}$/.test(draw)){
     if(positionMulti.incomplete)return [];const wins=[];
