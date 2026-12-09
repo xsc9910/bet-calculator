@@ -5248,6 +5248,7 @@ function findConcatenatedSingleNumbers(value) {
 function normalizeNumberListSeparators(value) {
   return String(value).replace(/\\\*/g, '*').split(/(\r?\n)/).map(line => {
     if (/^\s*(?:合计|总计|共计|一共|共|计|合)\s*[:：]?/.test(line) || /和值|跨度|跨/.test(line)) return line;
+    if (/^\s*(?:\d+(?:\.\d+)?\s*[+＋×*]\s*)+\d+(?:\.\d+)?\s*[=＝]\s*\d+(?:\.\d+)?\s*(?:元|米|块)?\s*$/.test(line)) return line;
     return line.replace(/(?<![\dXx*])([\dXx*]{2,4})([^\p{L}\p{N}\s*Xx]+)(?=([\dXx*]{2,4})(?![\dXx*]))/gu,
       (whole, left, separator, right, offset, source) => {
         const afterRight = source.slice(offset + whole.length + right.length);
@@ -5583,6 +5584,36 @@ function parseGroupSixDirectRotors(value) {
   return {lottery:m[1],numbers,stake:perNumber,claimed:m[5]==null?'':Number(m[5])};
 }
 
+function parseBasicHeadedBlocks(value) {
+  const text=normalizeAuditNotation(String(value));
+  const lines=text.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
+  const marker=lines.shift()?.match(/^(福彩体彩|福体|福彩|体彩|排列三|排三|3\s*[Dd]|[福褔体體排])\s*[,，:：]?$/i);
+  if(!marker)return null;
+  const claimed=extractClaimedAmount(text);
+  if(/^(?:合计|总计|共计|一共|共|计)\s*[:：]?\s*\d+(?:\.\d+)?\s*(?:元|米|块)?$/.test(lines.at(-1)))lines.pop();
+  const isHeader=line=>/^(?:直选|组选|直|单|组)\s*[:：]?$/i.test(line);
+  if(lines.filter(isHeader).length<2)return null;
+  if(lines.some(line=>!isHeader(line)&&/[^\d\s、，,.。/\-零〇一二两三四五六七八九十百元米块毛角倍各每注个打记买]/.test(line)))return null;
+  const parts=[];let current=null;
+  const finish=()=>{
+    if(!current)return false;
+    const body=current.lines.join(' ').trim();
+    const price=body.match(/(?:各(?:打|记|买)?|每注|每个|打|记|买)?\s*([零〇一二两三四五六七八九十百]+|\d+(?:\.\d+)?)\s*(倍|元|米|块|毛|角)\s*$/);
+    if(!price)return false;
+    const numbersText=body.slice(0,price.index).trim();
+    if(!/^\d{3}(?:[\s、，,.。/\-]+\d{3})*[\s、，,.。/\-]*$/.test(numbersText))return false;
+    const numbers=numbersText.match(/\d{3}/g);
+    const stake=chineseAmount(price[1])*(price[2]==='倍'?2:/毛|角/.test(price[2])?0.1:1);
+    parts.push({group:/组/.test(current.play),numbers,stake});return true;
+  };
+  for(const line of lines){
+    if(isHeader(line)){if(current&&!finish())return {incomplete:true,claimed};current={play:line,lines:[]};}
+    else if(current)current.lines.push(line);else return null;
+  }
+  if(!current||!finish())return {incomplete:true,claimed};
+  return {lottery:marker[1],parts,claimed};
+}
+
 function autoCalculateBet(text, allowCompound = true) {
   if (!/(?:福彩体彩|福体|福彩|体彩|排列三|排三|3\s*[Dd]|三\s*[DdBb]|三[弟地]|[福褔体體排])/i.test(String(text))) {
     const result=autoCalculateBet(`福 ${text}`,allowCompound);
@@ -5596,6 +5627,11 @@ function autoCalculateBet(text, allowCompound = true) {
   if (missingSeparateRate) return { amount: '', claimed: extractClaimedAmount(normalizeChineseClaimedTotals(text)), confident: false,
     reasons: ['直选和组选分别列出，但后一项没有写清金额或倍数。'], needs: ['请补充后一项的额度；若两项共用同一金额，请写“直组各×元”。'] };
   text = normalizeAuditNotation(text);
+  const headedBasic=parseBasicHeadedBlocks(text);
+  if(headedBasic?.incomplete)return {amount:'',claimed:headedBasic.claimed,confident:false,reasons:['分段号码或每注金额未写完整。'],needs:['请检查各玩法的号码与共用金额。']};
+  if(headedBasic){const factor=lotteryTargets(headedBasic.lottery).length;
+    return {amount:Number((headedBasic.parts.reduce((sum,p)=>sum+p.numbers.length*p.stake,0)*factor).toFixed(2)),claimed:headedBasic.claimed,confident:true,
+      reasons:[`按玩法分段：${headedBasic.parts.map(p=>`${p.group?'组选':'直选'}${p.numbers.length}注各${p.stake}元`).join('；')}${factor===2?'，福彩体彩各算一次':''}`]};}
   const groupSixRotors=parseGroupSixDirectRotors(text);
   if(groupSixRotors)return {amount:Number((groupSixRotors.numbers.length*groupSixRotors.stake*lotteryTargets(groupSixRotors.lottery).length).toFixed(2)),claimed:groupSixRotors.claimed,confident:true,
     reasons:[`${groupSixRotors.numbers.join('、')}分别组六全倒直选，各${groupSixRotors.stake}元${lotteryTargets(groupSixRotors.lottery).length===2?'，福彩体彩各算一次':''}`]};
@@ -6588,6 +6624,16 @@ function scanEntryForDraw(entry, lottery, draw) {
     original = original.replace(/((?:转圈|转子|全倒)\s*(?:直选|直|单)?\s*(?:各打|各|打)?)\s*0\.5\s*倍/g, '$1 1元');
   }
   entry = { ...entry, original };
+  const headedBasic=parseBasicHeadedBlocks(original);
+  if(headedBasic&&/^\d{3}$/.test(draw)){
+    if(headedBasic.incomplete||!lotteryTargets(headedBasic.lottery).includes(lottery))return [];
+    const wins=[],size=new Set(draw).size,sorted=[...draw].sort().join('');
+    for(const part of headedBasic.parts)for(const code of part.numbers){
+      if(!part.group&&code===draw)wins.push(makeWinningEntry(entry,lottery,plays.direct.name,code,part.stake,plays.direct.prize/plays.direct.base,wins.length));
+      if(part.group&&size>1&&[...code].sort().join('')===sorted){const play=size===2?plays.group3:plays.group6;wins.push(makeWinningEntry(entry,lottery,play.name,code,part.stake,play.prize/play.base,wins.length));}
+    }
+    return wins;
+  }
   const groupSixRotors=parseGroupSixDirectRotors(original);
   if(groupSixRotors&&/^\d{3}$/.test(draw)){
     if(!lotteryTargets(groupSixRotors.lottery).includes(lottery)||new Set(draw).size!==3)return [];
