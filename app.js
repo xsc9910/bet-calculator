@@ -829,7 +829,7 @@ function normalizeStatedArithmeticTotals(text) {
 }
 
 function normalizeShortClaimedTotals(text) {
-  return String(text).replace(/(?<![总合])合(?!计)\s*[:：]?\s*(\d+(?:\.\d+)?)(\s*(?:元|米|块)?)(?=\s*(?:(?:福彩|福体|福彩体彩|福|体彩|体|排列三|排三|排|3\s*[Dd])\s*)?(?:$|[！!；;。\r\n]))/gi, '合计$1$2');
+  return String(text).replace(/总的(?=\s*[:：]?\s*(?:\d+(?:\.\d+)?|[零〇一二两三四五六七八九十百千万]+)\s*(?:元|米|块)?\s*(?:$|[！!；;。\r\n]))/g,'合计').replace(/(?<![总合])合(?!计)\s*[:：]?\s*(\d+(?:\.\d+)?)(\s*(?:元|米|块)?)(?=\s*(?:(?:福彩|福体|福彩体彩|福|体彩|体|排列三|排三|排|3\s*[Dd])\s*)?(?:$|[！!；;。\r\n]))/gi, '合计$1$2');
 }
 
 function normalizeChineseClaimedTotals(text) {
@@ -5235,7 +5235,7 @@ function findConcatenatedSingleNumbers(value) {
       const start = token.index, end = start + token[0].length;
       const before = line.slice(Math.max(0, start - 10), start), after = line.slice(end);
       // “合3590”是尾部合计，不是连写号码；仅在合计确实位于段尾时豁免。
-      if (/(?<![总合])合\s*[:：]?\s*$/.test(before) && /^\s*(?:元|米|块)?\s*(?:(?:福彩|福体|福彩体彩|福|体彩|体|排列三|排三|排|3\s*[Dd])\s*)?(?:$|[！!；;。])/.test(after)) continue;
+      if (/(?:(?<![总合])合|总的)\s*[:：]?\s*$/.test(before) && /^\s*(?:元|米|块)?\s*(?:(?:福彩|福体|福彩体彩|福|体彩|体|排列三|排三|排|3\s*[Dd])\s*)?(?:$|[！!；;。])/.test(after)) continue;
       if (token[0].length % 3 !== 0 && new Set(token[0]).size === token[0].length && /^\s*[/／]\s*(?:\d+(?:\.\d+)?|[零〇一二两三四五六七八九十百]+)\s*(?:元|米|块|毛|角)\s*$/.test(after) && /^\s*$/.test(before)) continue;
       if (/^\s*(?:年|月|日|时|分|秒|注|倍|元|米|块|毛|角|期)/.test(after) || /(?:合计|总计|共计|金额|百位|十位|个位|定位|拖|托)\s*[:：]?\s*$/.test(before)) continue;
       if (/^\s*(?:(?:\d{4,10})[ \t、，,.。/+-]*)*(?:组六|组三|复式|复试|拖|托|定位)/.test(after) || /^\s*(?:[零〇一二两三四五六七八九十百]+|\d+(?:\.\d+)?)\s*(?:元|米|块|毛|角|倍)\s*(?:组六|组三|复式|复试)/.test(after) || /(?:组六|组三|复式|复试|拖|托|定位|百位|十位|个位)\s*[:：]?\s*$/.test(before)) continue;
