@@ -1752,25 +1752,32 @@ function calculateDirectGroupWithItemizedPositions(text, claimed, lotteryFactor)
     reasons: [`${numbers.length}个号码按直组计算${directGroupAmount}元；${positions.length}个定位字段分别计价${positionAmount}元${lotteryFactor === 2 ? '；福彩体彩两边' : ''}`] };
 }
 
-function calculateLeadingDigitSharedPositions(text, claimed, lotteryFactor) {
+function parseLeadingDigitSharedPositions(text) {
   const body = text
     .replace(/(?:合计|总计|共计|一共|共|计)\s*\d+(?:\.\d+)?\s*(?:元|米|块)?/g, ' ')
     .replace(/福彩|福|褔|体彩|体|體|排列三|排三|排家|3\s*[Dd]/gi, ' ')
     .trim();
-  const match = body.match(/^(\d+)\s*((?:(?:百位?|十位?|个位?)\s*){2,3})(?:一码\s*)?(?:定位|定)?\s*([一二两三四五六七八九十]|\d+(?:\.\d+)?)\s*(倍|毛|角|元|米|块)$/);
+  const match = body.match(/^(\d+)\s*((?:(?:百位?|十位?|个位?)\s*){2,3})(?:一码\s*)?(?:定位|定)?\s*(?:各(?:打|记|买)?|每注|打|记|买)?\s*([一二两三四五六七八九十]|\d+(?:\.\d+)?)\s*(倍|毛|角|元|米|块)$/);
   if (!match) return null;
   const positions = match[2].match(/百位?|十位?|个位?/g) || [];
   const uniquePositions = new Set(positions.map(position => position[0]));
   if (uniquePositions.size !== positions.length) return null;
   const digits = new Set(match[1]);
   const value = chineseAmount(match[3]);
-  if (digits.size === 1 && match[4] === '倍') {
+  return {positions,digits,value,unit:match[4]};
+}
+
+function calculateLeadingDigitSharedPositions(text, claimed, lotteryFactor) {
+  const parsed=parseLeadingDigitSharedPositions(text);
+  if(!parsed)return null;
+  const {positions,digits,value,unit}=parsed;
+  if (digits.size === 1 && unit === '倍') {
     const amount = positions.length * value * 10 * lotteryFactor;
     return { amount: Number(amount.toFixed(2)), claimed, confident: true,
-      reasons: [`数字${match[1]}分别投注${positions.join('、')}：${positions.length}项 × ${value}倍 × 每项10元${lotteryFactor === 2 ? ' × 福彩体彩两边' : ''}`] };
+      reasons: [`数字${[...digits].join('')}分别投注${positions.join('、')}：${positions.length}项 × ${value}倍 × 每项10元${lotteryFactor === 2 ? ' × 福彩体彩两边' : ''}`] };
   }
   const combinations = digits.size ** positions.length;
-  const perCombination = match[4] === '倍' ? value * 2 : value * (['毛', '角'].includes(match[4]) ? 0.1 : 1);
+  const perCombination = unit === '倍' ? value * 2 : value * (['毛', '角'].includes(unit) ? 0.1 : 1);
   const amount = combinations * perCombination * lotteryFactor;
   return { amount: Number(amount.toFixed(2)), claimed, confident: true,
     reasons: [`数字集合${[...digits].join('、')}用于${positions.join('、')}：${digits.size}^${positions.length}=${combinations}注 × 每注${perCombination}元${lotteryFactor === 2 ? ' × 福彩体彩两边' : ''}`] };
@@ -6564,6 +6571,12 @@ function scanEntryForDraw(entry, lottery, draw) {
     original = original.replace(/((?:转圈|转子|全倒)\s*(?:直选|直|单)?\s*(?:各打|各|打)?)\s*0\.5\s*倍/g, '$1 1元');
   }
   entry = { ...entry, original };
+  const sharedLeadingPositions=parseLeadingDigitSharedPositions(original);
+  if(sharedLeadingPositions&&sharedLeadingPositions.positions.length===3&&sharedLeadingPositions.digits.size>1&&/^\d{3}$/.test(draw)){
+    if(!lotteryTargets(original).includes(lottery)||![...draw].every(digit=>sharedLeadingPositions.digits.has(digit)))return [];
+    const stake=sharedLeadingPositions.value*(sharedLeadingPositions.unit==='倍'?2:/毛|角/.test(sharedLeadingPositions.unit)?0.1:1);
+    return [makeWinningEntry(entry,lottery,plays.direct.name,draw,stake,plays.direct.prize/plays.direct.base,0)];
+  }
   const positionDashRows=parsePositionDashPriceRows(original);
   if(positionDashRows&&/^\d{3}$/.test(draw)){
     if(positionDashRows.incomplete||!lotteryTargets(positionDashRows.lottery).includes(lottery))return [];
