@@ -5573,6 +5573,27 @@ function parsePositionDashPriceRows(value) {
   return {lottery:header[1],rows,claimed};
 }
 
+function parsePricedGroupRows(value) {
+  const text=normalizeAuditNotation(String(value)),claimed=extractClaimedAmount(text);
+  const lines=text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  const header=lines.shift()?.match(/^(福彩\s*3\s*[Dd]|福彩体彩|福体|福彩|体彩|排列三|排三|3\s*[Dd]|[福褔体體排])\s*[:：]?$/i);
+  if(!header||lines.filter(x=>/^组(?:选)?(?=\s*\d{3})/.test(x)).length<2)return null;
+  const parts=[];
+  for(let line of lines){
+    line=line.replace(/[。；;]+$/,'');
+    if(/^(?:此单|本单)?(?:合计|总计|共计|一共|共)\s*[:：]?\s*\d+(?:\.\d+)?\s*(?:元|米|块)?$/.test(line))continue;
+    const m=line.match(/^组(?:选)?\s*(\d{3}(?:[\s.。·、，,/／-]+\d{3})*)[\s.。·、，,]*?(?:计\s*(\d+)\s*注[\s.。·、，,]*)?(?:各打|各|打)\s*([零〇一二两三四五六七八九十百]+|\d+(?:\.\d+)?)\s*(倍|组|元|米|块|毛|角)(?:[\s.。·、，,]*(?:计|合计|共计|共)\s*(\d+(?:\.\d+)?)\s*(元|米|块|毛|角)?)?$/);
+    if(!m)return {incomplete:true,claimed};
+    const numbers=m[1].match(/\d{3}/g);
+    if(m[2]&&Number(m[2])!==numbers.length)return {incomplete:true,claimed};
+    const stake=chineseAmount(m[3])*((m[4]==='倍'||m[4]==='组')?2:/毛|角/.test(m[4])?0.1:1);
+    const subtotal=m[5]==null?null:Number(m[5])*( /毛|角/.test(m[6]||'')?0.1:1);
+    if(!(stake>0))return {incomplete:true,claimed};
+    parts.push({numbers,stake,subtotal});
+  }
+  return parts.length?{lottery:header[1],parts,claimed}:null;
+}
+
 function parseDistinctDirectMulti(value) {
   const text=normalizeAuditNotation(String(value)),claimed=extractClaimedAmount(text);
   let body=text.replace(/(?:合计|总计|共计|一共|共|计)\s*[:：]?\s*\d+(?:\.\d+)?\s*(?:元|米|块)?\s*$/,'').replace(/\s+/g,'');
@@ -5768,6 +5789,10 @@ function autoCalculateBet(text, allowCompound = true) {
   if (missingSeparateRate) return { amount: '', claimed: extractClaimedAmount(normalizeChineseClaimedTotals(text)), confident: false,
     reasons: ['直选和组选分别列出，但后一项没有写清金额或倍数。'], needs: ['请补充后一项的额度；若两项共用同一金额，请写“直组各×元”。'] };
   text = normalizeAuditNotation(text);
+  const pricedGroupRows=parsePricedGroupRows(text);
+  if(pricedGroupRows?.incomplete)return {amount:'',claimed:pricedGroupRows.claimed,confident:false,reasons:['组选分段的号码、注数或金额未能完整识别。'],needs:['请核对每段注数和投注金额。']};
+  if(pricedGroupRows){const factor=lotteryTargets(pricedGroupRows.lottery).length;
+    return {amount:Number((pricedGroupRows.parts.reduce((sum,p)=>sum+p.numbers.length*p.stake,0)*factor).toFixed(2)),claimed:pricedGroupRows.claimed,confident:true,reasons:pricedGroupRows.parts.map(p=>{const total=Number((p.numbers.length*p.stake).toFixed(2));return `组选${p.numbers.length}注各${p.stake}元，计算${total}元${p.subtotal!==null&&p.subtotal!==total?`，原报小计${p.subtotal}元不符`:''}`;})};}
   const distinctDirect=parseDistinctDirectMulti(text);
   if(distinctDirect?.incomplete)return {amount:'',claimed:distinctDirect.claimed,confident:false,reasons:['复式号码重复或标注个数不符。'],needs:['请核对号码与个数。']};
   if(distinctDirect)return {amount:Number((distinctDirect.count*distinctDirect.stake*lotteryTargets(distinctDirect.lottery).length).toFixed(2)),claimed:distinctDirect.claimed,confident:true,reasons:[`${distinctDirect.digits.length}码直选组六全排列${distinctDirect.count}注，每注${distinctDirect.stake}元`]};
@@ -6782,6 +6807,13 @@ function scanEntryForDraw(entry, lottery, draw) {
     original = original.replace(/((?:转圈|转子|全倒)\s*(?:直选|直|单)?\s*(?:各打|各|打)?)\s*0\.5\s*倍/g, '$1 1元');
   }
   entry = { ...entry, original };
+  const pricedGroupRows=parsePricedGroupRows(original);
+  if(pricedGroupRows&&/^\d{3}$/.test(draw)){
+    if(pricedGroupRows.incomplete||!lotteryTargets(pricedGroupRows.lottery).includes(lottery)||new Set(draw).size===1)return [];
+    const wins=[],size=new Set(draw).size,sorted=[...draw].sort().join(''),play=size===2?plays.group3:plays.group6;
+    for(const part of pricedGroupRows.parts)for(const number of part.numbers)if([...number].sort().join('')===sorted)wins.push(makeWinningEntry(entry,lottery,play.name,number,part.stake,play.prize/play.base,wins.length));
+    return wins;
+  }
   const distinctDirect=parseDistinctDirectMulti(original);
   if(distinctDirect&&/^\d{3}$/.test(draw)){
     if(distinctDirect.incomplete||!lotteryTargets(distinctDirect.lottery).includes(lottery)||new Set(draw).size!==3||![...draw].every(d=>distinctDirect.digits.includes(d)))return [];
