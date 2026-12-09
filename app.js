@@ -1083,19 +1083,22 @@ function calculateImplicitRotorDirectBet(text, claimed, lotteryFactor) {
       line = line.replace(marker[0], ' ').trim();
     }
     if (!line) continue;
-    const match = line.match(/^(\d{3,10})\s*组六\s*(?:直选|直)\s*([一二两三四五六七八九十]+|\d+(?:\.\d+)?)\s*倍(?:\s*(\d+(?:\.\d+)?)\s*(?:元|米|块)?)?$/);
+    const match = line.match(/^(\d{3,10}(?:[\s、，,.。/\-]+\d{3,10})*)[\s.。]*组六\s*(?:直选|直)\s*([一二两三四五六七八九十]+|\d+(?:\.\d+)?)\s*倍(?:\s*(\d+(?:\.\d+)?)\s*(?:元|米|块)?)?$/);
     if (!match) return null;
-    const digits = match[1];
-    const permutations = threePositionPermutations(digits).size;
+    const selections = match[1].match(/\d{3,10}/g);
+    const rotorParts = selections.map(digits => ({ digits, permutations: threePositionPermutations(digits).size }));
+    const permutations = rotorParts.reduce((sum, part) => sum + part.permutations, 0);
     const times = chineseAmount(match[2]);
     const amount = permutations * times * 2 * currentFactor;
     const stated = match[3] === undefined ? null : Number(match[3]);
     if (stated != null && Math.abs(amount - stated) > 0.000001) {
       return { amount: '', claimed, confident: false,
-        reasons: [`全倒直选“${digits}”按${permutations}种排列应为${money(amount)}元，但本行写${money(stated)}元。`],
+        reasons: [`全倒直选“${match[1]}”按${permutations}种排列应为${money(amount)}元，但本行写${money(stated)}元。`],
         needs: ['请核对该行的全倒号码、倍率或金额。'] };
     }
-    parts.push({ digits, permutations, times, amount, factor: currentFactor, targets: currentTargets });
+    for (const part of rotorParts) {
+      parts.push({ ...part, times, amount: part.permutations * times * 2 * currentFactor, factor: currentFactor, targets: currentTargets });
+    }
   }
   if (!parts.length) return null;
   const amount = Number(parts.reduce((sum, part) => sum + part.amount, 0).toFixed(2));
@@ -5039,7 +5042,7 @@ function parseCompleteGroupMoneyBlocks(text) {
 function parsePrefixedBasicTrailingRates(text) {
   const normalized = normalizeChineseClaimedTotals(String(text));
   let rest = normalized.replace(/(?:合计|总计|共计|一共|共|计)\s*[:：]?\s*\d+(?:\.\d+)?\s*(?:元|米|块)?/g, ' ');
-  const pattern = /^(?:(福彩体彩|福体|福彩|体彩|排列三|排三|3\s*[Dd]|[福褔体體排])\s*[,，:：]?\s*)?(直选|组选|直|单|组(?![三六]))\s*[:：]?\s*(\d{3}(?!\d)(?:[\s、，,.。/\-]+\d{3}(?!\d))*)\s*(?:各打|各记|各买|每注|各|打|记|买)?\s*([零〇一二两三四五六七八九十百]+|\d+(?:\.\d+)?)\s*(倍|毛|角|元|米|块)/i;
+  const pattern = /^(?:(福彩体彩|福体|福彩|体彩|排列三|排三|3\s*[Dd]|[福褔体體排])\s*[,，:：]?\s*)?(直选|组选|直|单|组(?![三六]))\s*[:：]?\s*(\d{3}(?!\d)(?:[\s、，,.。/\-]+\d{3}(?!\d))*)[ \t]*[.。]?\s*(?:各打|各记|各买|每注|各|打|记|买)?\s*([零〇一二两三四五六七八九十百]+|\d+(?:\.\d+)?)\s*(倍|毛|角|元|米|块)/i;
   const parts = [];
   let lottery = '福';
   while ((rest = rest.replace(/^[\s、，,;；!！]+/, ''))) {
@@ -5203,7 +5206,16 @@ function parseTrailingBasicLotteryLists(text) {
     let lottery = marker[1];
     let playText = marker[2];
     const rateOnly = /^(?:(?:[零〇一二两三四五六七八九十百]+|\d{1,2})\s*(?:直选|组选|直|单|组)|(?:直选|组选|直|单|组)\s*(?:[零〇一二两三四五六七八九十百]+|\d+(?:\.\d+)?)\s*(?:倍|毛|角|元|米|块))$/;
-    while (lineIndex + 1 < lines.length && rateOnly.test(lines[lineIndex + 1])) playText += ` ${lines[++lineIndex]}`;
+    while (lineIndex + 1 < lines.length) {
+      const nextLine = lines[lineIndex + 1];
+      const nextMarker = nextLine.match(playLine);
+      const sameLottery = nextMarker
+        && lotteryTargets(nextMarker[1]).join(',') === lotteryTargets(lottery).join(',');
+      const nextRate = sameLottery ? nextMarker[2] : nextLine;
+      if (!rateOnly.test(nextRate)) break;
+      playText += ` ${nextRate}`;
+      lineIndex++;
+    }
     let example = `000 001 ${playText}`;
     let rates = parseSharedDirectGroupRates(example) || parseAdjacentNumberPlaySegments(example)?.[0];
     if (!rates && lottery === '排三') {
@@ -5271,6 +5283,7 @@ function normalizeAuditNotation(value) {
       (match, marker, numbers, direct, group, offset, source) => numbers || /(?<!\d)\d{3}\s*$/.test(source.slice(0, offset))
         ? `${marker}${numbers ? ` ${numbers} ` : ''}直${direct}倍组${group}倍` : match)
     .replace(/((?:直选|组选|单|直|组(?![三六]))\s*)(0?\.\d+)(?![\d.]|\s*(?:倍|毛|角|元|米|块))(?=\s*(?:合计|总计|共计|一共|共|$|[，,；;\r\n]))/g, '$1$2元')
+    .replace(/(?<!\d)(\d{3,10})[ \t]*[.。]?[ \t]*百十个[ \t]*各[ \t]*(\d+(?:\.\d+)?)[ \t]*(毛|角|元|米|块)/g, '百$1 十$1 个$1各$2$3')
     .replace(/(?<!\d)(\d)\s*胆\s*[拖托]\s*(?=\d)/g, '胆$1拖')
     .replace(/(?<=\d)\s*托\s*(?=\d)/g, '拖')
     .replace(/(?:一直一组|一单一组|一组一直|一组一单)\s*(?:1|一)\s*(元|米|块)(?=\s*(?:$|[\r\n，,；;]|合计|总计|共计|一共|共))/g, '直组各1$1')
@@ -6056,6 +6069,53 @@ function parseStandalonePositionList(value) {
   return {lottery:m[1],codes:codesList,stake:chineseAmount(m[3])*(m[4]==='倍'?10:/毛|角/.test(m[4])?0.1:1),claimed:m[5]==null?'':Number(m[5])};
 }
 
+function calculateCountedDirectGroupWithTrailingPool(text) {
+  const body = normalizeChineseClaimedTotals(text);
+  const match = body.match(/^\s*(福彩体彩|福体|福彩|体彩|排列三|排三|[福褔体體排])\s+(\d{3})[ \t]*\/[ \t]*(\d{1,2})[ \t]*(?:直|单)[ \t]*(\d{1,2})[ \t]*组((?:[ \t]*\r?\n[ \t]*\d{3})+)[ \t]*\r?\n(?:[ \t]*\r?\n)*[ \t]*(\d{4,10})[ \t]*\/[ \t]*(\d+(?:\.\d+)?)[ \t]*(?:元|米|块)(?:[ \t]*\r?\n[ \t]*(?:合计|总计|共计|一共|共|计)[ \t]*[:：]?[ \t]*\d+(?:\.\d+)?[ \t]*(?:元|米|块)?)?\s*$/);
+  if (!match) return null;
+  const [, lottery, firstNumber, directTimes, groupTimes, remainingNumbers, pool, stake] = match;
+  const numbers = [firstNumber, ...remainingNumbers.match(/\d{3}/g)];
+  const sections = [
+    `${lottery} ${numbers.join(' ')}各${directTimes}倍直选各${groupTimes}倍组选`,
+    `${lottery}${pool}组六复式${stake}元`
+  ];
+  const results = sections.map(section => autoCalculateBet(section, false));
+  if (results.some(result => !result.confident || result.amount === '')) return null;
+  const parts = sections.map((original, index) => ({ original, amount: results[index].amount }));
+  return {
+    amount: Number(parts.reduce((total, part) => total + part.amount, 0).toFixed(2)),
+    claimed: extractClaimedAmount(body),
+    confident: true,
+    parts,
+    reasons: [
+      `${numbers.length}个号码 ×（直选${Number(directTimes) * 2}元 + 组选${Number(groupTimes) * 2}元）= ${parts[0].amount}元`,
+      `${pool}按默认组六复式计固定金额，共${parts[1].amount}元`
+    ]
+  };
+}
+
+function calculateItemizedWildcardPosition(text) {
+  const normalized = normalizeChineseClaimedTotals(text);
+  const header = normalized.match(/^\s*(福彩体彩|福体|福彩|体彩|排列三|排三|[福褔体體排])[ \t]*(?:大定位|两码定位|二码定位|2码定位)[ \t]*[:：]?[ \t]*\r?\n/);
+  if (!header) return null;
+  const body = normalized.slice(header[0].length)
+    .replace(/(?:合计|总计|共计|一共|共|计)\s*[:：]?\s*\d+(?:\.\d+)?\s*(?:元|米|块)?\s*$/, '');
+  const parts = [];
+  for (const line of body.trim().split(/\r?\n/)) {
+    const row = line.trim().match(/^([\d*Xx×]{3})[ \t]*[-－—][ \t]*(\d+(?:\.\d+)?)[ \t]*(元|米|块|毛|角)$/);
+    if (!row || !/^\d{2}$/.test(row[1].replace(/[*Xx×]/g, ''))) return null;
+    const stake = Number(row[2]) * (/[毛角]/.test(row[3]) ? 0.1 : 1);
+    parts.push({ original: `${header[1]}两码定位 ${row[1].replace(/×/g, 'X')} 各${stake}元`, amount: stake * lotteryTargets(header[1]).length });
+  }
+  return {
+    amount: Number(parts.reduce((sum, part) => sum + part.amount, 0).toFixed(2)),
+    claimed: extractClaimedAmount(normalized),
+    confident: true,
+    parts,
+    reasons: parts.map(part => `${part.original} = ${money(part.amount)}元`)
+  };
+}
+
 function autoCalculateBet(text, allowCompound = true) {
   text = String(text).replace(/\bP\s*3\b/gi, '排三');
   const fixedDans=parseTrailingFixedDans(text);
@@ -6107,6 +6167,10 @@ function autoCalculateBet(text, allowCompound = true) {
   if (missingSeparateRate) return { amount: '', claimed: extractClaimedAmount(normalizeChineseClaimedTotals(text)), confident: false,
     reasons: ['直选和组选分别列出，但后一项没有写清金额或倍数。'], needs: ['请补充后一项的额度；若两项共用同一金额，请写“直组各×元”。'] };
   text = normalizeAuditNotation(text);
+  const itemizedWildcardPosition = calculateItemizedWildcardPosition(text);
+  if (itemizedWildcardPosition) return itemizedWildcardPosition;
+  const countedDirectGroupWithPool = calculateCountedDirectGroupWithTrailingPool(text);
+  if (countedDirectGroupWithPool) return countedDirectGroupWithPool;
   const prefixGroupSlash=parsePrefixGroupSlashPrice(text);
   if(prefixGroupSlash?.incomplete)return {amount:'',claimed:prefixGroupSlash.claimed,confident:false,reasons:['复式号码重复或该位数赔率未设置。'],needs:['请核对复式号码和赔率。']};
   if(prefixGroupSlash)return {amount:Number((prefixGroupSlash.stake*lotteryTargets(prefixGroupSlash.lottery).length).toFixed(2)),claimed:prefixGroupSlash.claimed,confident:true,reasons:[`${prefixGroupSlash.pool}${prefixGroupSlash.play==='group6Multi'?'组六':'组三'}${prefixGroupSlash.stake}元`]};
@@ -7657,6 +7721,12 @@ function scanEntryForDraw(entry, lottery, draw) {
       }
     }
     return wins;
+  }
+  const itemizedWildcardPosition = calculateItemizedWildcardPosition(entry.original);
+  if (itemizedWildcardPosition) {
+    return itemizedWildcardPosition.parts.flatMap((part, index) =>
+      scanEntryForDraw({ ...entry, original: part.original, amount: part.amount }, lottery, draw)
+        .map(win => ({ ...win, id: `${win.id}-itemized-position-${index}` })));
   }
   const wildcardPicks = parseWildcardPositionPicks(entry.original);
   if (wildcardPicks) {
