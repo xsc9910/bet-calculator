@@ -5687,7 +5687,7 @@ function parseSharedRatesAndImplicitGroup(value) {
     if(!group||group[1].length%3===0||new Set(group[1]).size!==group[1].length||!plays.group6Multi.prizeBySize[group[1].length])return {incomplete:true,claimed:extractClaimedAmount(text)};
     groupsStarted=true;groups.push({selection:group[1],stake:chineseAmount(group[2])*(group[3]==='倍'?10:/毛|角/.test(group[3])?0.1:1)});
   }
-  if(!groups.length||nums.length<2)return null;
+  if(nums.length<2)return null;
   const stake=(n,unit)=>chineseAmount(n)*(unit==='倍'||!unit?2:/毛|角/.test(unit)?0.1:1);
   return {lottery:lines[0],nums,groups,direct:stake(header[2],header[3]),group:stake(header[5],header[6]),claimed:extractClaimedAmount(text)};
 }
