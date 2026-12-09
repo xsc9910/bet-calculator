@@ -5569,6 +5569,20 @@ function parsePositionDashPriceRows(value) {
   return {lottery:header[1],rows,claimed};
 }
 
+function parseGroupSixDirectRotors(value) {
+  const text=normalizeAuditNotation(String(value)).trim();
+  const marker='(福彩体彩|福体|福彩|体彩|排列三|排三|3\\s*[Dd]|[福褔体體排])';
+  const selections='(\\d{3}(?:[\\s、，,.。/\\-]+\\d{3})*)';
+  const stake='([零〇一二两三四五六七八九十百]+|\\d+(?:\\.\\d+)?)\\s*(倍|元|米|块|毛|角)';
+  const subtotal='(?:\\s*[,，]?\\s*(?:(?:合计|总计|共计|一共|共)\\s*)?(\\d+(?:\\.\\d+)?)\\s*(?:元|米|块)?)?';
+  const m=text.match(new RegExp(`^${marker}\\s*${selections}[\\s、，,.。/\\-]*组六\\s*(?:直选|直|单)\\s*(?:各打|各|打)?\\s*${stake}${subtotal}\\s*$`,'i'));
+  if(!m)return null;
+  const numbers=m[2].match(/\d{3}/g);
+  if(numbers.some(number=>new Set(number).size!==3))return null;
+  const perNumber=chineseAmount(m[3])*(m[4]==='倍'?12:/毛|角/.test(m[4])?0.6:6);
+  return {lottery:m[1],numbers,stake:perNumber,claimed:m[5]==null?'':Number(m[5])};
+}
+
 function autoCalculateBet(text, allowCompound = true) {
   if (!/(?:福彩体彩|福体|福彩|体彩|排列三|排三|3\s*[Dd]|三\s*[DdBb]|三[弟地]|[福褔体體排])/i.test(String(text))) {
     const result=autoCalculateBet(`福 ${text}`,allowCompound);
@@ -5582,6 +5596,9 @@ function autoCalculateBet(text, allowCompound = true) {
   if (missingSeparateRate) return { amount: '', claimed: extractClaimedAmount(normalizeChineseClaimedTotals(text)), confident: false,
     reasons: ['直选和组选分别列出，但后一项没有写清金额或倍数。'], needs: ['请补充后一项的额度；若两项共用同一金额，请写“直组各×元”。'] };
   text = normalizeAuditNotation(text);
+  const groupSixRotors=parseGroupSixDirectRotors(text);
+  if(groupSixRotors)return {amount:Number((groupSixRotors.numbers.length*groupSixRotors.stake*lotteryTargets(groupSixRotors.lottery).length).toFixed(2)),claimed:groupSixRotors.claimed,confident:true,
+    reasons:[`${groupSixRotors.numbers.join('、')}分别组六全倒直选，各${groupSixRotors.stake}元${lotteryTargets(groupSixRotors.lottery).length===2?'，福彩体彩各算一次':''}`]};
   const positionDashRows=parsePositionDashPriceRows(text);
   if(positionDashRows?.incomplete)return {amount:'',claimed:positionDashRows.claimed,confident:false,reasons:['两码定位行不完整或无法识别，不能只计算一部分。'],needs:['请核对每行号码和金额。']};
   if(positionDashRows){const factor=lotteryTargets(positionDashRows.lottery).length;
@@ -6571,6 +6588,13 @@ function scanEntryForDraw(entry, lottery, draw) {
     original = original.replace(/((?:转圈|转子|全倒)\s*(?:直选|直|单)?\s*(?:各打|各|打)?)\s*0\.5\s*倍/g, '$1 1元');
   }
   entry = { ...entry, original };
+  const groupSixRotors=parseGroupSixDirectRotors(original);
+  if(groupSixRotors&&/^\d{3}$/.test(draw)){
+    if(!lotteryTargets(groupSixRotors.lottery).includes(lottery)||new Set(draw).size!==3)return [];
+    const sorted=[...draw].sort().join(''),wins=[];
+    for(const number of groupSixRotors.numbers)if([...number].sort().join('')===sorted)wins.push(makeWinningEntry(entry,lottery,plays.circle6.name,number,groupSixRotors.stake,plays.circle6.prize/plays.circle6.baseBySize[3],wins.length));
+    return wins;
+  }
   const sharedLeadingPositions=parseLeadingDigitSharedPositions(original);
   if(sharedLeadingPositions&&sharedLeadingPositions.positions.length===3&&sharedLeadingPositions.digits.size>1&&/^\d{3}$/.test(draw)){
     if(!lotteryTargets(original).includes(lottery)||![...draw].every(digit=>sharedLeadingPositions.digits.has(digit)))return [];
