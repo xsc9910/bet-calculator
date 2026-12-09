@@ -5261,7 +5261,7 @@ function normalizeNumberListSeparators(value) {
 }
 
 function normalizeAuditNotation(value) {
-  return normalizeShortClaimedTotals(normalizeNumberListSeparators(String(value).replace(/🈴\uFE0F?/gu, '合计'))).replace(/\\(?=\s*\r?\n)/g, '').replace(/(?:福彩|福)(?:排列三|排三|排)(?![列三])|(?:排列三|排三|排)(?:福彩|福)/g, '福体').replace(/定位\s*(?:2|二|两)\s*[第定]/g, '两码定位').replace(/(?<!\d)(?:1|一)\s*定码/g, '一码定位').replace(/(?<!\d)(?:2|二|两)\s*定码/g, '两码定位').replace(/&#(?:x0?9|x20|9|32);|&nbsp;/gi, ' ').replace(/半\s*倍/g, ' 0.5倍')
+  return normalizeShortClaimedTotals(normalizeNumberListSeparators(String(value).replace(/\bP\s*3\b/gi, '排三').replace(/((?:独胆|胆码|胆)\s*\d)\s*一\s*(\d{2,})(元|米|块)?(?=\s*(?:$|[\r\n，,；;]|合计|共计|总计|共))/g, (m, digit, amount, unit) => `${digit} ${amount}${unit || '元'}`).replace(/🈴\uFE0F?/gu, '合计').replace(/(?<![\d.])0\.50*\s*毛(?:钱)?/g, '0.5元'))).replace(/\\(?=\s*\r?\n)/g, '').replace(/(?:福彩|福)(?:排列三|排三|排)(?![列三])|(?:排列三|排三|排)(?:福彩|福)/g, '福体').replace(/定位\s*(?:2|二|两)\s*[第定]/g, '两码定位').replace(/(?<!\d)(?:1|一)\s*定码/g, '一码定位').replace(/(?<!\d)(?:2|二|两)\s*定码/g, '两码定位').replace(/&#(?:x0?9|x20|9|32);|&nbsp;/gi, ' ').replace(/半\s*倍/g, ' 0.5倍')
     .replace(/(福彩体彩|福体|福彩|体彩|排列三|排三|3\s*[Dd]|[福褔体體])\s*((?:\d{3}(?:[ \t、，,.。/+＋-]+\d{3})*)?)\s*([零〇一二两三四五六七八九十百]+|\d+(?:\.\d+)?)\s*(毛|角|元|米|块)?\s*[+＋]\s*([零〇一二两三四五六七八九十百]+|\d+(?:\.\d+)?)\s*(毛|角|元|米|块)/gi,
       (match, marker, numbers, direct, directUnit, group, groupUnit, offset, source) => numbers || /(?<!\d)\d{3}\s*$/.test(source.slice(0, offset))
         ? `${marker}${numbers ? ` ${numbers} ` : ''}直${direct}${directUnit || groupUnit}组${group}${groupUnit}` : match)
@@ -5732,6 +5732,7 @@ function parseStandalonePositionList(value) {
 }
 
 function autoCalculateBet(text, allowCompound = true) {
+  text = String(text).replace(/\bP\s*3\b/gi, '排三');
   if (!/(?:福彩体彩|福体|福彩|体彩|排列三|排三|3\s*[Dd]|三\s*[DdBb]|三[弟地]|[福褔体體排])/i.test(String(text))) {
     const result=autoCalculateBet(`福 ${text}`,allowCompound);
     return {...result,reasons:['未注明彩种，按默认福彩计算。',...(result.reasons||[])]};
