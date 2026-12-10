@@ -5586,6 +5586,19 @@ function parsePositionDashPriceRows(value) {
   return {lottery:header[1],rows,claimed};
 }
 
+function parseBasicListWithTrailingLotteryTotal(value) {
+  const text=String(value).replace(/\\(?=\s*\r?\n)/g,'').replace(/&#(?:x0?9|x20|9|32);|&nbsp;/gi,' ');
+  const lines=text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  const marker=/^(福彩体彩|福体|福彩|体彩|排列三|排三|3\s*[Dd]|[福褔体體排])\s*[:：]?$/i;
+  const lottery=lines.shift();if(!lottery||!marker.test(lottery)||lines.length<3)return null;
+  const tail=lines.pop().match(/^(?:各)?(?:一直一组|一组一直|一单一组|一组一单)\s*(福彩体彩|福体|福彩|体彩|排列三|排三|3\s*[Dd]|[福褔体體排])\s*([0-9]+(?:\.[0-9]+)?)\s*(?:元|米|块)?$/i);
+  if(!tail)return null;
+  const first=lotteryTargets(lottery),second=lotteryTargets(tail[1]);
+  if(first.length!==second.length||first.some(x=>!second.includes(x)))return {incomplete:true,claimed:Number(tail[2])};
+  const numbers=[];for(const line of lines){if(!/^\d{3}(?:[\s、，,.。/+＋-]+\d{3})*[\s、，,.。/+＋-]*$/.test(line))return {incomplete:true,claimed:Number(tail[2])};numbers.push(...line.match(/\d{3}/g));}
+  return numbers.length?{lottery,numbers,claimed:Number(tail[2])}:{incomplete:true,claimed:Number(tail[2])};
+}
+
 function parsePrefixGroupSlashPrice(value) {
   const text=normalizeAuditNotation(String(value));
   const m=text.match(/^\s*(福彩体彩|福体|福彩|体彩|排列三|排三|3\s*[Dd]|[福褔体體排])\s*(组六|组三)\s*(\d{4,10})\s*[/／]\s*([零〇一二两三四五六七八九十百]+|\d+(?:\.\d+)?)\s*(倍|元|米|块|毛|角)?(?:\s*(?:合计|总计|共计|一共|共)\s*(\d+(?:\.\d+)?)\s*(?:元|米|块)?)?\s*$/i);
@@ -5887,6 +5900,9 @@ function parseStandalonePositionList(value) {
 
 function autoCalculateBet(text, allowCompound = true) {
   text = String(text).replace(/\bP\s*3\b/gi, '排三');
+  const trailingLotteryTotal=parseBasicListWithTrailingLotteryTotal(text);
+  if(trailingLotteryTotal?.incomplete)return {amount:'',claimed:trailingLotteryTotal.claimed,confident:false,reasons:['号码列表或前后彩种不一致。'],needs:['请核对号码分隔和彩种。']};
+  if(trailingLotteryTotal)return {amount:trailingLotteryTotal.numbers.length*4*lotteryTargets(trailingLotteryTotal.lottery).length,claimed:trailingLotteryTotal.claimed,confident:true,reasons:[`${trailingLotteryTotal.lottery}${trailingLotteryTotal.numbers.length}个号码各一直一组，每个4元`]};
   if (!/(?:福彩体彩|福体|福彩|体彩|排列三|排三|3\s*[Dd]|三\s*[DdBb]|三[弟地]|[福褔体體排])/i.test(String(text))) {
     const result=autoCalculateBet(`福 ${text}`,allowCompound);
     return {...result,reasons:['未注明彩种，按默认福彩计算。',...(result.reasons||[])]};
@@ -6933,6 +6949,13 @@ function parseStandaloneMultiGroupStakes(text) {
 }
 
 function scanEntryForDraw(entry, lottery, draw) {
+  const trailingLotteryTotal=parseBasicListWithTrailingLotteryTotal(entry.original||'');
+  if(trailingLotteryTotal&&/^\d{3}$/.test(draw)){
+    if(trailingLotteryTotal.incomplete||!lotteryTargets(trailingLotteryTotal.lottery).includes(lottery))return [];
+    const wins=[],size=new Set(draw).size,sorted=[...draw].sort().join('');
+    for(const n of trailingLotteryTotal.numbers){if(n===draw)wins.push(makeWinningEntry(entry,lottery,plays.direct.name,n,2,plays.direct.prize/plays.direct.base,wins.length));if(size>1&&[...n].sort().join('')===sorted){const play=size===2?plays.group3:plays.group6;wins.push(makeWinningEntry(entry,lottery,play.name,n,2,play.prize/play.base,wins.length));}}
+    return wins;
+  }
   let original = normalizeAuditNotation(entry.original || '');
   if (!/(?:福彩体彩|福体|福彩|体彩|排列三|排三|3\s*[Dd]|三\s*[DdBb]|三[弟地]|[福褔体體排])/i.test(original)) original=`福 ${original}`;
   if (!/组三|组六/.test(original)) {
