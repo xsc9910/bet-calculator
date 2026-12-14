@@ -1,0 +1,14 @@
+const fs=require('fs'),assert=require('assert/strict');
+const el=()=>({value:'',checked:false,options:[],style:{},classList:{toggle(){},add(){},remove(){}},replaceChildren(){},append(){},setAttribute(){}});
+const api=Function('localStorage','document','confirm','navigator',fs.readFileSync('app.js','utf8')+';return {autoCalculateBet,scanEntryForDraw};')({getItem(){return null},setItem(){}},{getElementById:el,querySelectorAll(){return []},createElement:el},()=>false,{});
+const text='福02378二40防10一飞7二300飞8二100';const r=api.autoCalculateBet(text);
+assert.deepEqual([r.amount,r.confident],[450,true]);
+for(const [s,n] of [['体彩 12459=25防组三5 2飞3=50飞4=20 合计100',100],['福彩03456＝30防20 3飞7＝15飞9＝5',70]])assert.equal(api.autoCalculateBet(s).amount,n,s);
+const entry={id:'test',original:text,amount:450};
+assert.deepEqual(api.scanEntryForDraw(entry,'福彩','178').map(x=>x.stake),[300,100]);
+assert.deepEqual(api.scanEntryForDraw(entry,'福彩','023').map(x=>x.stake),[40]);
+assert.deepEqual(api.scanEntryForDraw(entry,'福彩','077').map(x=>x.stake),[10]);
+assert.equal(api.scanEntryForDraw(entry,'体彩','178').length,0);
+assert.equal(api.autoCalculateBet(text+'飞9').confident,false);
+assert.equal(api.autoCalculateBet(text.replace('飞8二100','飞8')).confident,false);
+console.log('compact guard and fly: 9 checks passed');
