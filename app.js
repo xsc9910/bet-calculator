@@ -5250,6 +5250,8 @@ function normalizeNumberListSeparators(value) {
   return String(value).replace(/(?:(?:福彩|福)\s*)?三[地弟]/g, '福彩').replace(/&#(?:x0?9|x20|9|32);|&nbsp;/gi, ' ').replace(/\\\*/g, '*').split(/(\r?\n)/).map(line => {
     if (/^\s*(?:合计|总计|共计|一共|共|计|合)\s*[:：]?/.test(line) || /和值|跨度|跨/.test(line)) return line;
     if (/^\s*(?:\d+(?:\.\d+)?\s*[+＋×*]\s*)+\d+(?:\.\d+)?\s*[=＝]\s*\d+(?:\.\d+)?\s*(?:元|米|块)?\s*$/.test(line)) return line;
+    line=line.replace(/([*Xx]\d{2}|\d[*Xx]\d|\d{2}[*Xx])(?:\s*[*×]\s*|\s+-\s+)(?=([*Xx]\d{2}|\d[*Xx]\d|\d{2}[*Xx]))/g,'$1 ');
+    if(/双飞|飞/.test(line))line=line.replace(/(?<![\d*Xx])\d{2}(?:\s*\*\s*\d{2})+(?![\d*Xx])/g,match=>match.replace(/\s*\*\s*/g,' '));
     return line.replace(/(?<![\dXx*])([\dXx*]{2,4})([^\p{L}\p{N}\s*Xx]+)(?=([\dXx*]{2,4})(?![\dXx*]))/gu,
       (whole, left, separator, right, offset, source) => {
         const afterRight = source.slice(offset + whole.length + right.length);
