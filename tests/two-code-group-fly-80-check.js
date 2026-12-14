@@ -1,0 +1,11 @@
+const fs=require('fs'),assert=require('assert/strict');
+const el=()=>({value:'',checked:false,options:[],style:{},classList:{toggle(){},add(){},remove(){}},replaceChildren(){},append(){},setAttribute(){}});
+const api=Function('localStorage','document','confirm','navigator',fs.readFileSync('app.js','utf8')+';return {autoCalculateBet,scanEntryForDraw};')({getItem(){return null},setItem(){}},{getElementById:el,querySelectorAll(){return []},createElement:el},()=>false,{});
+const text='19.15.13.28福组三双飞各10元合计80';const r=api.autoCalculateBet(text);assert.deepEqual([r.amount,r.claimed,r.confident],[80,80,true]);
+for(const [input,amount] of [['体12/34/56双飞组三各2倍共120',120],['福组三双飞19、28各5元共20',20],['19.15.13.28福组三双飞各10元合计76',80]])assert.equal(api.autoCalculateBet(input).amount,amount,input);
+const scan=(lottery,draw)=>api.scanEntryForDraw({id:'test',original:text,amount:80},lottery,draw);
+assert.deepEqual(scan('福彩','119').map(x=>x.stake),[10,10]);
+assert.deepEqual(scan('福彩','198').map(x=>x.stake),[10]);
+assert.equal(scan('体彩','119').length,0);
+assert.equal(api.autoCalculateBet('11.22福组三双飞各10元').confident,false);
+console.log('two-code group and fly: 8 checks passed');

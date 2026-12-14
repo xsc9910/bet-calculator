@@ -5588,6 +5588,48 @@ function parsePositionDashPriceRows(value) {
   return {lottery:header[1],rows,claimed};
 }
 
+function parseTwoCodeGroupAndFly(value) {
+  const text=normalizeAuditNotation(String(value)),claimed=extractClaimedAmount(text);
+  const body=text.replace(/(?:合计|总计|共计|一共|共)\s*[:：]?\s*\d+(?:\.\d+)?\s*(?:元|米|块)?\s*$/,'').trim();
+  const marker='(福彩体彩|福体|福彩|体彩|排列三|排三|3\\s*[Dd]|[福褔体體排])?';
+  const pairs='(\\d{2}(?:[\\s、，,.。/\\-+]+\\d{2})*)';
+  const playsText='(?:组三(?:双飞|飞)|(?:双飞|飞)组三)';
+  const price='各(?:打|记|买)?\\s*([零〇一二两三四五六七八九十百]+|\\d+(?:\\.\\d+)?)\\s*(倍|元|米|块|毛|角)?';
+  let m=body.match(new RegExp(`^\\s*${marker}\\s*${pairs}\\s*${marker}\\s*${playsText}\\s*${price}\\s*$`,'i'));
+  if(m){if(m[1]&&m[3])return {incomplete:true,claimed};return build(m[1]||m[3],m[2],m[4],m[5]);}
+  m=body.match(new RegExp(`^\\s*${marker}\\s*${playsText}\\s*${pairs}\\s*${price}\\s*$`,'i'));
+  if(m)return build(m[1],m[2],m[3],m[4]);
+  return null;
+  function build(lottery,raw,amount,unit){const codes=raw.match(/\d{2}/g);if(codes.some(x=>x[0]===x[1]))return {incomplete:true,claimed};return {lottery:lottery||'福彩',codes,stake:chineseAmount(amount)*(unit==='倍'?10:/毛|角/.test(unit||'')?0.1:1),claimed};}
+}
+
+function parseSingleFlyAmountRows(value) {
+  const text=String(value).replace(/\\(?=\s*\r?\n)/g,'').replace(/&#(?:x0?9|x20|9|32);|&nbsp;/gi,' '),claimed=extractClaimedAmount(text);
+  const lines=text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  const header=lines.shift()?.match(/^(福彩体彩|福体|福彩|体彩|排列三|排三|3\s*[Dd]|[福褔体體排])?\s*单飞\s*[:：]?$/i);if(!header)return null;
+  const rows=[];
+  for(const line of lines){
+    if(/^(?:合计|总计|共计|一共|共)\s*[:：]?\s*\d+(?:\.\d+)?\s*(?:元|米|块)?$/.test(line))continue;
+    const m=line.match(/^(\d)\s*(?:二|=|＝|:|：|\/|／|-)\s*(\d+(?:\.\d+)?)\s*(倍|元|米|块|毛|角)?$/);
+    if(!m)return {incomplete:true,claimed};rows.push({digit:m[1],stake:Number(m[2])*(m[3]==='倍'?10:/毛|角/.test(m[3]||'')?0.1:1)});
+  }
+  return rows.length?{lottery:header[1]||'福彩',rows,claimed}:{incomplete:true,claimed};
+}
+
+function parseStarPositionRows(value) {
+  const text=String(value).replace(/\\(?=\s*\r?\n)/g,'').replace(/&#(?:x0?9|x20|9|32);|&nbsp;/gi,' '),claimed=extractClaimedAmount(text);
+  const lines=text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  if(!lines.some(line=>/(?:\d{2}星|\d星\d|星\d{2})/.test(line)))return null;
+  let lottery='';const rows=[];
+  for(let line of lines){
+    const head=line.match(/^(福彩体彩|福体|福彩|体彩|排列三|排三|3\s*[Dd]|[福褔体體排])\s*[:：]?\s*/i);if(head){lottery=head[1];line=line.slice(head[0].length).trim();}
+    if(!line||/^(?:合计|总计|共计|一共|共)\s*[:：]?\s*\d+(?:\.\d+)?\s*(?:元|米|块)?$/.test(line))continue;
+    const m=line.match(/^((?:\d{2}星|\d星\d|星\d{2}))\s*(?:二|=|＝|:|：|\/|／|-)\s*(\d+(?:\.\d+)?)\s*(倍|元|米|块|毛|角)?$/);
+    if(!m)return {incomplete:true,claimed};rows.push({lottery:lottery||'福彩',code:m[1].replace('星','X'),stake:Number(m[2])*(m[3]==='倍'?10:/毛|角/.test(m[3]||'')?0.1:1)});
+  }
+  return rows.length?{rows,claimed}:{incomplete:true,claimed};
+}
+
 function parseGuardGroupWithSharedFly(value) {
   const text=normalizeAuditNotation(String(value)).replace(/[\s、，,；;。]+/g,'');
   const claimed=extractClaimedAmount(text);
@@ -5941,6 +5983,15 @@ function parseStandalonePositionList(value) {
 
 function autoCalculateBet(text, allowCompound = true) {
   text = String(text).replace(/\bP\s*3\b/gi, '排三');
+  const twoCodeGroupFly=parseTwoCodeGroupAndFly(text);
+  if(twoCodeGroupFly?.incomplete)return {amount:'',claimed:twoCodeGroupFly.claimed,confident:false,reasons:['两码组三、双飞号码或彩种不明确。'],needs:['请核对两码及彩种。']};
+  if(twoCodeGroupFly)return {amount:Number((twoCodeGroupFly.codes.length*twoCodeGroupFly.stake*2*lotteryTargets(twoCodeGroupFly.lottery).length).toFixed(2)),claimed:twoCodeGroupFly.claimed,confident:true,reasons:[`${twoCodeGroupFly.lottery}${twoCodeGroupFly.codes.join('、')}两码组三、双飞各${twoCodeGroupFly.stake}元`]};
+  const singleFlyRows=parseSingleFlyAmountRows(text);
+  if(singleFlyRows?.incomplete)return {amount:'',claimed:singleFlyRows.claimed,confident:false,reasons:['单飞数字或金额不完整。'],needs:['请核对每行数字和投注金额。']};
+  if(singleFlyRows)return {amount:Number((singleFlyRows.rows.reduce((s,p)=>s+p.stake,0)*lotteryTargets(singleFlyRows.lottery).length).toFixed(2)),claimed:singleFlyRows.claimed,confident:true,reasons:singleFlyRows.rows.map(p=>`${singleFlyRows.lottery}单飞（独胆）${p.digit} ${p.stake}元`)};
+  const starPositionRows=parseStarPositionRows(text);
+  if(starPositionRows?.incomplete)return {amount:'',claimed:starPositionRows.claimed,confident:false,reasons:['星号定位号码或金额不完整。'],needs:['请核对每行定位号码和金额。']};
+  if(starPositionRows)return {amount:Number(starPositionRows.rows.reduce((s,p)=>s+p.stake*lotteryTargets(p.lottery).length,0).toFixed(2)),claimed:starPositionRows.claimed,confident:true,reasons:starPositionRows.rows.map(p=>`${p.lottery}两码定位${p.code.replace('X','*')} ${p.stake}元`)};
   const guardSharedFly=parseGuardGroupWithSharedFly(text);
   if(guardSharedFly?.incomplete)return {amount:'',claimed:guardSharedFly.claimed,confident:false,reasons:['复式防守或双飞号码、金额未完整识别。'],needs:['请核对复式金额及每组双飞号码和金额。']};
   if(guardSharedFly){const factor=lotteryTargets(guardSharedFly.lottery).length;return {amount:Number(((guardSharedFly.group6+guardSharedFly.group3+guardSharedFly.flies.reduce((s,p)=>s+p.stake,0))*factor).toFixed(2)),claimed:guardSharedFly.claimed,confident:true,reasons:[`${guardSharedFly.pool}组六${guardSharedFly.group6}元、组三${guardSharedFly.group3}元`,...guardSharedFly.flies.map(p=>`双飞${p.pair} ${p.stake}元`)]};}
@@ -6996,6 +7047,15 @@ function parseStandaloneMultiGroupStakes(text) {
 }
 
 function scanEntryForDraw(entry, lottery, draw) {
+  const twoCodeGroupFly=parseTwoCodeGroupAndFly(entry.original||'');
+  if(twoCodeGroupFly&&/^\d{3}$/.test(draw)){
+    if(twoCodeGroupFly.incomplete||!lotteryTargets(twoCodeGroupFly.lottery).includes(lottery))return [];const wins=[],set=new Set(draw);
+    for(const code of twoCodeGroupFly.codes){if(set.size===2&&[...set].every(x=>code.includes(x)))wins.push(makeWinningEntry(entry,lottery,plays.group3Multi.name,code,twoCodeGroupFly.stake,plays.group3Multi.prizeBySize[2]/plays.group3Multi.base,wins.length));if([...code].every(x=>draw.includes(x)))wins.push(makeWinningEntry(entry,lottery,plays.doubleFly.name,code,twoCodeGroupFly.stake,plays.doubleFly.prize/plays.doubleFly.base,wins.length));}return wins;
+  }
+  const singleFlyRows=parseSingleFlyAmountRows(entry.original||'');
+  if(singleFlyRows&&/^\d{3}$/.test(draw)){if(singleFlyRows.incomplete||!lotteryTargets(singleFlyRows.lottery).includes(lottery))return [];const wins=[];for(const p of singleFlyRows.rows)if(draw.includes(p.digit))wins.push(makeWinningEntry(entry,lottery,plays.singleDigit.name,p.digit,p.stake,plays.singleDigit.prize/plays.singleDigit.base,wins.length));return wins;}
+  const starPositionRows=parseStarPositionRows(entry.original||'');
+  if(starPositionRows&&/^\d{3}$/.test(draw)){if(starPositionRows.incomplete)return [];const wins=[];for(const p of starPositionRows.rows)if(lotteryTargets(p.lottery).includes(lottery)&&[...p.code].every((x,i)=>x==='X'||x===draw[i]))wins.push(makeWinningEntry(entry,lottery,plays.pos2.name,p.code,p.stake,plays.pos2.prize/plays.pos2.base,wins.length));return wins;}
   const guardSharedFly=parseGuardGroupWithSharedFly(entry.original||'');
   if(guardSharedFly&&/^\d{3}$/.test(draw)){
     if(guardSharedFly.incomplete||!lotteryTargets(guardSharedFly.lottery).includes(lottery))return [];const wins=[],set=new Set(draw);
