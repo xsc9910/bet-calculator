@@ -5247,7 +5247,7 @@ function findConcatenatedSingleNumbers(value) {
 }
 
 function normalizeNumberListSeparators(value) {
-  return String(value).replace(/&#(?:x0?9|x20|9|32);|&nbsp;/gi, ' ').replace(/\\\*/g, '*').split(/(\r?\n)/).map(line => {
+  return String(value).replace(/(?:(?:福彩|福)\s*)?三[地弟]/g, '福彩').replace(/&#(?:x0?9|x20|9|32);|&nbsp;/gi, ' ').replace(/\\\*/g, '*').split(/(\r?\n)/).map(line => {
     if (/^\s*(?:合计|总计|共计|一共|共|计|合)\s*[:：]?/.test(line) || /和值|跨度|跨/.test(line)) return line;
     if (/^\s*(?:\d+(?:\.\d+)?\s*[+＋×*]\s*)+\d+(?:\.\d+)?\s*[=＝]\s*\d+(?:\.\d+)?\s*(?:元|米|块)?\s*$/.test(line)) return line;
     return line.replace(/(?<![\dXx*])([\dXx*]{2,4})([^\p{L}\p{N}\s*Xx]+)(?=([\dXx*]{2,4})(?![\dXx*]))/gu,
