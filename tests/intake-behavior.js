@@ -50,6 +50,7 @@ try {
   const verifyOrder = () => {
     const preview = get('betPreviewList').innerHTML;
     assert.match(preview, /第1条[\s\S]*福111直1元[\s\S]*第2条[\s\S]*体222直2元[\s\S]*第3条[\s\S]*福333直3元/);
+    assert.ok(preview.indexOf('福333直3元') < preview.indexOf(text), '最新试算放在旧记录上方');
     assert.equal(preview.match(/福111直1元/g).length, 1);
     assert.equal(preview.match(/体222直2元/g).length, 1);
     return preview;
@@ -76,6 +77,11 @@ try {
   assert.match(get('betPreviewList').innerHTML, /福444直1元/);
   assert.equal(app.entries().length, 4);
   assert.equal(get('autoMode').checked, false);
+  get('recordMultiBets').onclick();
+  get('autoEntryTab').onclick();
+  assert.match(get('betPreviewList').innerHTML, /福444直1元[\s\S]*福111直1元[\s\S]*体222直2元[\s\S]*福333直3元/);
+  assert.equal(new Set(app.entries().slice(1, 4).map(entry => entry.multiGroupId)).size, 1);
+  assert.notEqual(app.entries()[4].multiGroupId, app.entries()[3].multiGroupId);
   console.log('PASS 多条自动试算开关、右侧原文顺序、确认记录及手动试算');
 } finally {
   global.setTimeout = originalSetTimeout;

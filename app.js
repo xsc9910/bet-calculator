@@ -697,8 +697,14 @@ function renderBetPreview() {
   const items = isMulti && multiPreviewBatchId === activeBetBatchId ? multiPreview : [];
   const recordsById = new Map(records.map(entry => [entry.id, entry]));
   const currentIds = new Set(items.map(item => item.recordId).filter(Boolean));
-  const prior = records.filter(entry => !currentIds.has(entry.id));
-  if (!isMulti) prior.reverse();
+  const priorGroups = new Map();
+  for (const entry of records) {
+    if (currentIds.has(entry.id)) continue;
+    const groupId = entry.multiGroupId || entry.id;
+    if (!priorGroups.has(groupId)) priorGroups.set(groupId, []);
+    priorGroups.get(groupId).push(entry);
+  }
+  const prior = [...priorGroups.values()].reverse().flat();
   const current = items.flatMap((item, index) => {
     const record = recordsById.get(item.recordId);
     if (item.recorded && !record) return [];
@@ -712,7 +718,7 @@ function renderBetPreview() {
     };
     return [{ ...entry, previewIndex: index + 1, pending: !record, blocked: !item.result.confident }];
   });
-  const recent = [...prior, ...current].filter(entry => entry.original && entry.original.toLowerCase().includes(query));
+  const recent = [...current, ...prior].filter(entry => entry.original && entry.original.toLowerCase().includes(query));
   $('betPreviewList').innerHTML = recent.length ? recent.map(entry => {
     const anomaly = anomalyFor(entry);
     const targets = entryLotteryTargets(entry);
@@ -8721,6 +8727,8 @@ $('recordMultiBets').onclick = () => {
   if (!chosen.length) { toast('请先选择可记录的条目'); return; }
   const nextEntries = betEntries.slice();
   const sourceOrder = new Map(multiPreview.flatMap((item, index) => item.recordId ? [[item.recordId, index]] : []));
+  const priorGroup = nextEntries.find(entry => sourceOrder.has(entry.id));
+  const multiGroupId = priorGroup?.multiGroupId || priorGroup?.id || `bet-multi-${Date.now()}-${nextEntries.length}`;
   for (const item of chosen) {
     const id = `bet-multi-${Date.now()}-${nextEntries.length}`;
     const entry = {
@@ -8732,6 +8740,7 @@ $('recordMultiBets').onclick = () => {
       lotteries: item.lotteries,
       batchId: activeBetBatchId,
       createdAt: new Date().toISOString(),
+      multiGroupId,
       sender: item.sender,
       messageTime: item.time
     };
