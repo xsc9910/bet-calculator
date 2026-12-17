@@ -57,7 +57,9 @@ try {
   };
   assert.match(verifyOrder(), /待记录/);
   assert.equal(app.entries().length, 1);
+  multiInput.value = '福111直1元\n\n体222直2元\n\n福333直3元';
   multiInput.oninput();
+  assert.equal(multiInput.value, '');
   assert.match(get('multiBetSummary').textContent, /拆出3条/);
   app.preview()[1].selected = false;
   get('recordMultiBets').onclick();
@@ -74,6 +76,7 @@ try {
   multiInput.oninput();
   assert.equal(get('multiBetSummary').textContent, '尚未拆分');
   get('parseMultiBets').onclick();
+  assert.equal(multiInput.value, '');
   assert.match(get('betPreviewList').innerHTML, /福444直1元/);
   assert.equal(app.entries().length, 4);
   assert.equal(get('autoMode').checked, false);

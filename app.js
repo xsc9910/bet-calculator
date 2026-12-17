@@ -8563,7 +8563,6 @@ $('calculatedBetAmount').oninput = updateBetCheck;
 $('claimedBetAmount').oninput = updateBetCheck;
 let currentEntryMode = 'auto';
 let multiPreview = [];
-let multiPreviewSource = '';
 let multiPreviewBatchId;
 let multiCalcTimer;
 const multiRecordedKeys = new Map();
@@ -8699,7 +8698,6 @@ function renderMultiBetPreview() {
 
 $('multiBetText').oninput = () => {
   multiPreview = [];
-  multiPreviewSource = '';
   renderMultiBetPreview();
   clearTimeout(multiCalcTimer);
   if ($('multiAutoMode').checked && $('multiBetText').value.trim()) {
@@ -8723,7 +8721,7 @@ function previewMultiBets() {
     const recorded = Boolean(recordId);
     return {...chunk, result, mismatch, lotteries: lotteryTargets(chunk.body), selected: !recorded && result.confident && result.amount !== '' && !mismatch, recorded, recordKey, recordId};
   });
-  multiPreviewSource = source;
+  $('multiBetText').value = '';
   multiPreviewBatchId = activeBetBatchId;
   renderMultiBetPreview();
 }
@@ -8737,7 +8735,7 @@ $('multiAutoMode').onchange = () => {
   toast(enabled ? '多条自动计算已开启' : '多条自动计算已关闭');
 };
 $('recordMultiBets').onclick = () => {
-  if (!multiPreview.length || multiPreviewBatchId !== activeBetBatchId || multiPreviewSource !== $('multiBetText').value.trim()) { toast('内容或批次已变化，请重新拆分试算'); return; }
+  if (!multiPreview.length || multiPreviewBatchId !== activeBetBatchId || $('multiBetText').value.trim()) { toast('内容或批次已变化，请重新拆分试算'); return; }
   const chosen = multiPreview.filter(item => item.selected && !item.recorded && item.result.confident && item.result.amount !== '');
   if (!chosen.length) { toast('请先选择可记录的条目'); return; }
   const nextEntries = betEntries.slice();
@@ -8780,7 +8778,6 @@ $('clearMultiBets').onclick = () => {
   clearTimeout(multiCalcTimer);
   $('multiBetText').value = '';
   multiPreview = [];
-  multiPreviewSource = '';
   multiRecordedKeys.clear();
   renderMultiBetPreview();
 };
