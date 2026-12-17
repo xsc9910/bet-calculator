@@ -97,6 +97,21 @@ try {
   multiInput.value = '福888直1元';
   multiInput.oninput({inputType:'insertText'});
   assert.equal(app.entries().length, 7, '键入时只试算');
+  let clearPreview;
+  global.setTimeout = (callback, delay) => {
+    if (delay === 800) clearPreview = callback;
+    else callback();
+    return 0;
+  };
+  multiInput.value = '福889直1元';
+  get('parseMultiBets').onclick();
+  assert.equal(multiInput.value, '福889直1元');
+  multiInput.value = '福890直1元';
+  clearPreview();
+  assert.equal(multiInput.value, '福890直1元');
+  get('parseMultiBets').onclick();
+  clearPreview();
+  assert.equal(multiInput.value, '');
   console.log('PASS 多条自动试算开关、右侧原文顺序、确认记录及手动试算');
 } finally {
   global.setTimeout = originalSetTimeout;

@@ -8565,6 +8565,8 @@ let currentEntryMode = 'auto';
 let multiPreview = [];
 let multiPreviewBatchId;
 let multiCalcTimer;
+let multiClearTimer;
+let multiPreviewSource = '';
 let multiPastePending = false;
 const multiRecordedKeys = new Map();
 
@@ -8707,6 +8709,7 @@ function scheduleMultiBetCalculation(record) {
   }, record ? 120 : 300);
 }
 $('multiBetText').oninput = event => {
+  clearTimeout(multiClearTimer);
   multiPreview = [];
   renderMultiBetPreview();
   if (!multiPastePending && $('multiAutoMode').checked && $('multiBetText').value.trim()) {
@@ -8734,8 +8737,13 @@ function previewMultiBets(record = false) {
     const recorded = Boolean(recordId);
     return {...chunk, result, mismatch, lotteries: lotteryTargets(chunk.body), selected: !recorded && result.confident && result.amount !== '' && !mismatch, recorded, recordKey, recordId};
   });
-  $('multiBetText').value = '';
+  multiPreviewSource = source;
   multiPreviewBatchId = activeBetBatchId;
+  clearTimeout(multiClearTimer);
+  multiClearTimer = setTimeout(() => {
+    const input = $('multiBetText');
+    if (input.value.trim() === source) input.value = '';
+  }, 800);
   if (!record || !recordSelectedMultiBets(true)) renderMultiBetPreview();
 }
 $('parseMultiBets').onclick = () => previewMultiBets();
@@ -8749,7 +8757,8 @@ $('multiAutoMode').onchange = () => {
   if (enabled && $('multiBetText').value.trim()) previewMultiBets(true);
 };
 function recordSelectedMultiBets(automatic = false) {
-  if (!multiPreview.length || multiPreviewBatchId !== activeBetBatchId || $('multiBetText').value.trim()) { toast('内容或批次已变化，请重新拆分试算'); return; }
+  const draft = $('multiBetText').value.trim();
+  if (!multiPreview.length || multiPreviewBatchId !== activeBetBatchId || (draft && draft !== multiPreviewSource)) { toast('内容或批次已变化，请重新拆分试算'); return; }
   const chosen = multiPreview.filter(item => item.selected && !item.recorded && item.result.confident && item.result.amount !== '');
   if (!chosen.length) {
     if (!automatic) toast('请先选择可记录的条目');
@@ -8795,6 +8804,7 @@ function recordSelectedMultiBets(automatic = false) {
 $('recordMultiBets').onclick = () => recordSelectedMultiBets();
 $('clearMultiBets').onclick = () => {
   clearTimeout(multiCalcTimer);
+  clearTimeout(multiClearTimer);
   multiPastePending = false;
   $('multiBetText').value = '';
   multiPreview = [];
