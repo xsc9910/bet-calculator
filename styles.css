@@ -268,13 +268,13 @@ td:nth-child(5) { width: 48px; }
 .check-status.warn { background: var(--red-soft); color: var(--red); }
 .amount-review.mismatch { border-color: #dc938d; box-shadow: 0 0 0 3px rgba(177,58,50,.08); }
 .amount-review.mismatch input { border-color: var(--red); color: var(--red); font-weight: 700; }
-.bet-preview { height: 800px; padding: 0; overflow: hidden; align-self: start; display: flex; flex-direction: column; }
+.bet-preview { min-height: 0; contain: size; padding: 0; overflow: hidden; align-self: stretch; display: flex; flex-direction: column; }
 .bet-preview-head { min-height: 48px; padding: 0 15px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px dashed #799486; }
 .bet-preview-head h3 { margin: 0; font-size: 15px; }
 .bet-preview-head span { color: var(--muted); font-size: 12px; }
 .bet-preview-search { display: block; padding: 10px 12px; border-bottom: 1px solid #e7ece8; background: white; }
 .bet-preview-search input { width: 100%; }
-.bet-preview-list { min-height: 0; display: grid; align-content: start; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.bet-preview-list { flex: 1; min-height: 0; display: grid; align-content: start; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
 .bet-preview-item { border-bottom: 1px solid #e7ece8; background: white; }
 .bet-preview-item:last-child { border-bottom: 0; }
 .bet-preview-meta { min-height: 42px; padding: 7px 12px; display: flex; align-items: center; gap: 9px; border-bottom: 1px dashed #7d9a8b; font-size: 14px; }
@@ -361,7 +361,7 @@ td:nth-child(5) { width: 48px; }
   .calc-grid { grid-template-columns: 1fr; padding: 15px; }
   .intake-layout { grid-template-columns: 1fr; }
   .bet-ledger-scroll { height: 560px; }
-  .bet-preview { width: 100%; height: 620px; }
+  .bet-preview { width: 100%; height: 620px; contain: none; }
   .amount-fields { grid-template-columns: 1fr; }
   .entry-footer { align-items: stretch; flex-direction: column; }
   .entry-batch-controls { align-items: stretch; flex-direction: column; }
