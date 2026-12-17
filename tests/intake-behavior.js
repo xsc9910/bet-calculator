@@ -44,8 +44,7 @@ try {
   multiInput.value = '福111直1元\n\n体222直2元\n\n福333直3元';
   multiInput.oninput();
   assert.equal(get('multiBetSummary').textContent, '尚未拆分');
-  get('multiAutoMode').checked = true;
-  get('multiAutoMode').onchange();
+  get('parseMultiBets').onclick();
   assert.match(get('multiBetSummary').textContent, /拆出3条/);
   const verifyOrder = () => {
     const preview = get('betPreviewList').innerHTML;
@@ -57,10 +56,7 @@ try {
   };
   assert.match(verifyOrder(), /待记录/);
   assert.equal(app.entries().length, 1);
-  multiInput.value = '福111直1元\n\n体222直2元\n\n福333直3元';
-  multiInput.oninput();
   assert.equal(multiInput.value, '');
-  assert.match(get('multiBetSummary').textContent, /拆出3条/);
   app.preview()[1].selected = false;
   get('recordMultiBets').onclick();
   assert.deepEqual(app.entries().slice(1).map(entry => entry.original), ['福111直1元', '福333直3元']);
@@ -85,6 +81,22 @@ try {
   assert.match(get('betPreviewList').innerHTML, /福444直1元[\s\S]*福111直1元[\s\S]*体222直2元[\s\S]*福333直3元/);
   assert.equal(new Set(app.entries().slice(1, 4).map(entry => entry.multiGroupId)).size, 1);
   assert.notEqual(app.entries()[4].multiGroupId, app.entries()[3].multiGroupId);
+  get('multiEntryTab').onclick();
+  get('multiAutoMode').checked = true;
+  get('multiAutoMode').onchange();
+  const pasted = '福555直1元\n\n体666直2元合计9元\n\n福直不详\n\n福777直3元';
+  multiInput.value = pasted;
+  multiInput.oninput({inputType:'insertFromPaste'});
+  assert.equal(multiInput.value, '');
+  assert.deepEqual(app.entries().slice(5).map(entry => entry.original), ['福555直1元','福777直3元']);
+  assert.deepEqual(app.preview().map(item => item.recorded), [true,false,false,true]);
+  assert.match(get('betPreviewList').innerHTML, /福555直1元[\s\S]*体666直2元合计9元[\s\S]*福直不详[\s\S]*福777直3元/);
+  multiInput.value = pasted;
+  multiInput.oninput({inputType:'insertFromPaste'});
+  assert.equal(app.entries().length, 7, '重复粘贴不重复自动记录');
+  multiInput.value = '福888直1元';
+  multiInput.oninput({inputType:'insertText'});
+  assert.equal(app.entries().length, 7, '键入时只试算');
   console.log('PASS 多条自动试算开关、右侧原文顺序、确认记录及手动试算');
 } finally {
   global.setTimeout = originalSetTimeout;

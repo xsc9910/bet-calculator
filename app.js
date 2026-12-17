@@ -8565,6 +8565,7 @@ let currentEntryMode = 'auto';
 let multiPreview = [];
 let multiPreviewBatchId;
 let multiCalcTimer;
+let multiPastePending = false;
 const multiRecordedKeys = new Map();
 
 function isChatTimeLine(line) {
@@ -8696,18 +8697,30 @@ function renderMultiBetPreview() {
   renderBetPreview();
 }
 
-$('multiBetText').oninput = () => {
+function scheduleMultiBetCalculation(record) {
+  clearTimeout(multiCalcTimer);
+  const batchId = activeBetBatchId;
+  multiCalcTimer = setTimeout(() => {
+    multiPastePending = false;
+    if (currentEntryMode === 'multi' && activeBetBatchId === batchId
+      && $('multiAutoMode').checked && $('multiBetText').value.trim()) previewMultiBets(record);
+  }, record ? 120 : 300);
+}
+$('multiBetText').oninput = event => {
   multiPreview = [];
   renderMultiBetPreview();
-  clearTimeout(multiCalcTimer);
-  if ($('multiAutoMode').checked && $('multiBetText').value.trim()) {
-    multiCalcTimer = setTimeout(() => {
-      if (currentEntryMode === 'multi' && $('multiAutoMode').checked) previewMultiBets();
-    }, 300);
+  if (!multiPastePending && $('multiAutoMode').checked && $('multiBetText').value.trim()) {
+    scheduleMultiBetCalculation(event?.inputType === 'insertFromPaste');
   }
 };
-function previewMultiBets() {
+$('multiBetText').onpaste = () => {
+  if (!$('multiAutoMode').checked || currentEntryMode !== 'multi') return;
+  multiPastePending = true;
+  scheduleMultiBetCalculation(true);
+};
+function previewMultiBets(record = false) {
   clearTimeout(multiCalcTimer);
+  multiPastePending = false;
   const source = $('multiBetText').value.trim();
   if (!source) { toast('请先粘贴聊天记录'); return; }
   const chunks = splitMultiBetMessages(source);
@@ -8723,21 +8736,25 @@ function previewMultiBets() {
   });
   $('multiBetText').value = '';
   multiPreviewBatchId = activeBetBatchId;
-  renderMultiBetPreview();
+  if (!record || !recordSelectedMultiBets(true)) renderMultiBetPreview();
 }
-$('parseMultiBets').onclick = previewMultiBets;
+$('parseMultiBets').onclick = () => previewMultiBets();
 $('multiAutoMode').checked = localStorage.getItem('lottery-multi-auto-mode') === '1';
 $('multiAutoMode').onchange = () => {
   const enabled = $('multiAutoMode').checked;
   localStorage.setItem('lottery-multi-auto-mode', enabled ? '1' : '0');
   clearTimeout(multiCalcTimer);
-  if (enabled && $('multiBetText').value.trim() && !multiPreview.length) previewMultiBets();
+  multiPastePending = false;
   toast(enabled ? '多条自动计算已开启' : '多条自动计算已关闭');
+  if (enabled && $('multiBetText').value.trim()) previewMultiBets(true);
 };
-$('recordMultiBets').onclick = () => {
+function recordSelectedMultiBets(automatic = false) {
   if (!multiPreview.length || multiPreviewBatchId !== activeBetBatchId || $('multiBetText').value.trim()) { toast('内容或批次已变化，请重新拆分试算'); return; }
   const chosen = multiPreview.filter(item => item.selected && !item.recorded && item.result.confident && item.result.amount !== '');
-  if (!chosen.length) { toast('请先选择可记录的条目'); return; }
+  if (!chosen.length) {
+    if (!automatic) toast('请先选择可记录的条目');
+    return false;
+  }
   const nextEntries = betEntries.slice();
   const sourceOrder = new Map(multiPreview.flatMap((item, index) => item.recordId ? [[item.recordId, index]] : []));
   const priorGroup = nextEntries.find(entry => sourceOrder.has(entry.id));
@@ -8772,10 +8789,13 @@ $('recordMultiBets').onclick = () => {
   saveBetEntries();
   render();
   renderMultiBetPreview();
-  toast(`已记录${chosen.length}条，未选中及待处理条目仍保留`);
-};
+  toast(`${automatic ? '已自动记录' : '已记录'}${chosen.length}条，未选中及待处理条目仍保留`);
+  return true;
+}
+$('recordMultiBets').onclick = () => recordSelectedMultiBets();
 $('clearMultiBets').onclick = () => {
   clearTimeout(multiCalcTimer);
+  multiPastePending = false;
   $('multiBetText').value = '';
   multiPreview = [];
   multiRecordedKeys.clear();
@@ -8811,6 +8831,7 @@ function setEntryMode(mode) {
     updateBetCheck();
   }
   clearTimeout(multiCalcTimer);
+  multiPastePending = false;
   renderBetPreview();
   if (multiple && $('multiAutoMode').checked && $('multiBetText').value.trim() && !multiPreview.length) previewMultiBets();
   if (automatic && $('autoMode').checked && $('rawBetText').value.trim()) runAutoBetCalculation({ record: false });
