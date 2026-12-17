@@ -704,7 +704,7 @@ function renderBetPreview() {
     if (!priorGroups.has(groupId)) priorGroups.set(groupId, []);
     priorGroups.get(groupId).push(entry);
   }
-  const prior = [...priorGroups.values()].reverse().flat();
+  const prior = [...priorGroups.values()].reverse().flatMap(group => group.reverse());
   const current = items.flatMap((item, index) => {
     const record = recordsById.get(item.recordId);
     if (item.recorded && !record) return [];
@@ -718,7 +718,7 @@ function renderBetPreview() {
     };
     return [{ ...entry, previewIndex: index + 1, pending: !record, blocked: !item.result.confident }];
   });
-  const recent = [...current, ...prior].filter(entry => entry.original && entry.original.toLowerCase().includes(query));
+  const recent = [...current.reverse(), ...prior].filter(entry => entry.original && entry.original.toLowerCase().includes(query));
   $('betPreviewList').innerHTML = recent.length ? recent.map(entry => {
     const anomaly = anomalyFor(entry);
     const targets = entryLotteryTargets(entry);
@@ -738,7 +738,7 @@ function renderBetPreview() {
              <button class="preview-refund" data-id="${entry.id}" data-record="${entry.record}" type="button">退</button>`}
       </div>
     </article>`;
-  }).join('') : `<div class="bet-preview-empty">${query ? '当前统计中没有匹配的下注原文。' : isMulti ? '试算后，投注内容会按原文顺序显示在这里。' : '计算并记录后，投注内容会显示在这里。'}</div>`;
+  }).join('') : `<div class="bet-preview-empty">${query ? '当前统计中没有匹配的下注原文。' : isMulti ? '试算后，投注内容会从最新一条开始显示。' : '计算并记录后，投注内容会显示在这里。'}</div>`;
 }
 
 function escapeHtml(value) {
