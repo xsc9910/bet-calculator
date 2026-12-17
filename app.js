@@ -8573,7 +8573,7 @@ let multiPastePending = false;
 const multiRecordedKeys = new Map();
 
 function isChatTimeLine(line) {
-  return /^(?:\d{4}年\d{1,2}月\d{1,2}日|\d{4}[-/]\d{1,2}[-/]\d{1,2})\s+\d{1,2}:\d{2}(?::\d{2})?$/.test(line.trim());
+  return /^(?:(?:\d{4}年\d{1,2}月\d{1,2}日|\d{4}[-/]\d{1,2}[-/]\d{1,2}|今天|昨天)\s+)?(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(line.trim());
 }
 
 function isChatSenderLine(line) {
