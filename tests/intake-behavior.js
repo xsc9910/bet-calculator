@@ -23,7 +23,7 @@ global.setTimeout = callback => { callback(); return 0; };
 
 try {
   const app = Function('localStorage', 'document', 'confirm', 'navigator',
-    `${source}; return { entries: () => betEntries, preview: () => multiPreview, correct: correctMultiBet };`
+    `${source}; return { entries: () => betEntries, preview: () => multiPreview };`
   )(localStorageMock, documentMock, () => false, { clipboard: { writeText() {} } });
 
   const text = '福123 456直组各一倍';
@@ -87,20 +87,21 @@ try {
   const pasted = '福555直1元\n\n体666直2元合计9元\n\n福直不详\n\n福777直3元';
   multiInput.value = pasted;
   multiInput.oninput({inputType:'insertFromPaste'});
-  assert.equal(multiInput.value, '福直不详');
+  assert.equal(multiInput.value, '体666直2元合计9元\n\n福直不详');
   assert.deepEqual(app.entries().slice(5).map(entry => entry.original), ['福555直1元','福777直3元']);
   assert.deepEqual(app.preview().map(item => item.recorded), [true,false,false,true]);
   assert.match(get('betPreviewList').innerHTML, /福777直3元[\s\S]*福直不详[\s\S]*体666直2元合计9元[\s\S]*福555直1元/);
-  multiInput.value = '福776直1元';
+  multiInput.value = '体666直2元合计2元\n\n福776直1元';
   multiInput.oninput({inputType:'insertText'});
   get('parseMultiBets').onclick();
-  assert.deepEqual(app.entries().slice(5).map(entry => entry.original), ['福555直1元','福776直1元','福777直3元']);
+  assert.deepEqual(app.entries().slice(5).map(entry => entry.original), ['福555直1元','体666直2元合计2元','福776直1元','福777直3元']);
   multiInput.value = '福888直1元';
   multiInput.oninput({inputType:'insertText'});
-  assert.equal(app.entries().length, 8, '键入时只试算');
+  assert.equal(app.entries().length, 9, '键入时只试算');
   multiInput.value = '福901直1元\n\n体902直2元合计9元\n\n福903直3元';
   multiInput.oninput({inputType:'insertFromPaste'});
-  app.correct(app.preview()[1], '体902直2元合计2元');
+  multiInput.value = '体902直2元合计2元';
+  get('parseMultiBets').onclick();
   assert.deepEqual(app.entries().slice(-3).map(entry => entry.original), ['福901直1元','体902直2元合计2元','福903直3元']);
   assert.match(get('betPreviewList').innerHTML, /福903直3元[\s\S]*体902直2元合计2元[\s\S]*福901直1元/);
   let clearPreview;
