@@ -182,6 +182,7 @@ function renderWinningContent(entry) {
     }
   }
   const source = original ? `<div class="win-original">${marked}${escapeHtml(original.slice(previous))}</div>` : '';
+  if (marked) return source;
   return `${source}<div class="win-match">${escapeHtml(entry.playName || (details.length ? play : '命中'))} <mark class="win-hit">${escapeHtml(hit)}</mark></div>`;
 }
 function winningEntryRecordNumber(entry) {

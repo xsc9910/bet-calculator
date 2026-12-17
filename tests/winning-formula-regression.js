@@ -16,6 +16,7 @@ async function test() {
   }
   const html = app.content({ original: '福直选 012 345\n含<原文>，金额012元', match: '直选：012' });
   if (!html.includes('<mark class="win-hit">012</mark> 345\n含&lt;原文&gt;，金额012元')) throw new Error(html);
+  if (html.includes('win-match') || (html.match(/<mark/g) || []).length !== 1) throw new Error(html);
   const wildcard = app.content({ original: '43*-20米\n4*9-20米', match: '二码定位：43X' });
   if (!wildcard.includes('<mark class="win-hit">43*</mark>-20米\n4*9-20米')) throw new Error(wildcard);
   const expanded = app.content({ original: '245 全倒直选', match: '全倒直选：542' });
