@@ -9059,6 +9059,19 @@ $('resetData').onclick = () => {
   if (!confirm(`确定清空批次“${batchLabel(batchId)}”的中奖记录？此操作不能撤销。`)) return;
   removeBatchWins(batchId); render(); toast('该批次中奖记录已清空');
 };
+for (const [lottery, inputId] of [['福彩', 'welfareDraw'], ['体彩', 'sportsDraw']]) {
+  $(inputId).oninput = () => {
+    if ($(inputId).value.trim()) return;
+    if ($('lottery').value === lottery) $('drawNumber').value = '';
+    if (!sharedDraws[lottery]) return;
+    try {
+      saveWinningState(entries, batchDraws, { ...sharedDraws, [lottery]: '' });
+    } catch (error) {
+      console.error('保存开奖号失败', error);
+      toast('清空开奖号未保存，请重试');
+    }
+  };
+}
 $('applyDraws').onclick = async () => {
   const welfareDigits = $('welfareDraw').value.replace(/\D/g, '').slice(0, 3);
   const sportsDigits = $('sportsDraw').value.replace(/\D/g, '').slice(0, 3);

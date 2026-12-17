@@ -61,6 +61,18 @@ async function main(){
  await assert.rejects(app.async({福彩:'123',体彩:'123'}),/simulated storage failure/);
  assert.equal(JSON.stringify(app.wins()),previous);assert.deepEqual([...storage],[...persisted]);failStorage=false;
  app.setRows(rows);assert.equal(app.record(rows[4]),3);app.setRows(rows.slice(4));assert.equal(app.record(rows[4]),1);
+ const preservedWins = JSON.stringify(app.wins());
+ const preservedBatchDraws = JSON.stringify(app.draws());
+ const otherDraw = app.shared().体彩;
+ get('welfareDraw').value = '';
+ get('welfareDraw').oninput();
+ assert.equal(app.load().sharedDraws.福彩,'');
+ assert.equal(app.load().sharedDraws.体彩,otherDraw);
+ get('sportsDraw').value = '';
+ get('sportsDraw').oninput();
+ assert.deepEqual(app.load().sharedDraws,{福彩:'',体彩:''});
+ assert.equal(JSON.stringify(app.wins()),preservedWins);
+ assert.equal(JSON.stringify(app.draws()),preservedBatchDraws);
  console.log(`RESPONSIVE_DRAW passed rows=${rows.length} wins=${actualCount}`);
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});
