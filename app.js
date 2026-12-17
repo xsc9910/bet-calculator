@@ -8568,6 +8568,7 @@ let multiPreviewBatchId;
 let multiCalcTimer;
 let multiClearTimer;
 let multiPreviewSource = '';
+let multiRetryItems = [];
 let multiPastePending = false;
 const multiRecordedKeys = new Map();
 
@@ -8644,6 +8645,11 @@ function correctMultiBet(item, body) {
   if (item.recorded || !multiPreview.includes(item) || multiPreviewBatchId !== activeBetBatchId) return;
   if (!body.trim()) { toast('请输入更正后的投注原文'); return; }
   updateMultiBetCalculation(item, body.trim());
+  if (multiRetryItems.includes(item)) {
+    multiRetryItems = multiRetryItems.filter(row => !row.result.confident || row.result.amount === '');
+    multiPreviewSource = multiRetryItems.map(row => row.body).join('\n\n');
+    $('multiBetText').value = multiPreviewSource;
+  }
   if (!$('multiAutoMode').checked || !item.selected || !recordSelectedMultiBets(true, item)) renderMultiBetPreview();
 }
 
@@ -8744,6 +8750,8 @@ function scheduleMultiBetCalculation(record) {
 }
 $('multiBetText').oninput = event => {
   clearTimeout(multiClearTimer);
+  if (multiRetryItems.length && $('multiBetText').value.trim()) return;
+  multiRetryItems = [];
   multiPreview = [];
   renderMultiBetPreview();
   if (!multiPastePending && $('multiAutoMode').checked && $('multiBetText').value.trim()) {
@@ -8751,7 +8759,7 @@ $('multiBetText').oninput = event => {
   }
 };
 $('multiBetText').onpaste = () => {
-  if (!$('multiAutoMode').checked || currentEntryMode !== 'multi') return;
+  if (multiRetryItems.length || !$('multiAutoMode').checked || currentEntryMode !== 'multi') return;
   multiPastePending = true;
   scheduleMultiBetCalculation(true);
 };
@@ -8760,6 +8768,16 @@ function previewMultiBets(record = false) {
   multiPastePending = false;
   const source = $('multiBetText').value.trim();
   if (!source) { toast('请先粘贴聊天记录'); return; }
+  if (multiRetryItems.length && multiPreviewBatchId === activeBetBatchId) {
+    const corrections = multiRetryItems.length === 1 ? [source] : splitMultiBetMessages(source).map(chunk => chunk.body);
+    if (corrections.length !== multiRetryItems.length) {
+      toast('请按原顺序保留每条待修正内容，用空行分隔');
+      return;
+    }
+    multiRetryItems.forEach((item, index) => updateMultiBetCalculation(item, corrections[index]));
+    finishMultiBetPreview(source, record || $('multiAutoMode').checked);
+    return;
+  }
   const chunks = splitMultiBetMessages(source);
   const fingerprint = multiSourceFingerprint(source);
   multiPreview = chunks.map((chunk, index) => {
@@ -8769,10 +8787,15 @@ function previewMultiBets(record = false) {
     updateMultiBetCalculation(item, chunk.body);
     return item;
   });
-  multiPreviewSource = source;
   multiPreviewBatchId = activeBetBatchId;
+  finishMultiBetPreview(source, record);
+}
+function finishMultiBetPreview(source, record) {
+  multiRetryItems = multiPreview.filter(item => !item.recorded && (!item.result.confident || item.result.amount === ''));
+  multiPreviewSource = multiRetryItems.length ? multiRetryItems.map(item => item.body).join('\n\n') : source;
   clearTimeout(multiClearTimer);
-  multiClearTimer = setTimeout(() => {
+  if (multiRetryItems.length) $('multiBetText').value = multiPreviewSource;
+  else multiClearTimer = setTimeout(() => {
     const input = $('multiBetText');
     if (input.value.trim() === source) input.value = '';
   }, ENTRY_CLEAR_DELAY_MS);
@@ -8839,6 +8862,7 @@ $('clearMultiBets').onclick = () => {
   clearTimeout(multiClearTimer);
   multiPastePending = false;
   $('multiBetText').value = '';
+  multiRetryItems = [];
   multiPreview = [];
   multiRecordedKeys.clear();
   renderMultiBetPreview();
