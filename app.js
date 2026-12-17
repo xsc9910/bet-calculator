@@ -6238,7 +6238,12 @@ function autoCalculateBet(text, allowCompound = true) {
   if(mixedRotors)return {amount:Number(mixedRotors.rows.reduce((s,p)=>s+p.stake*lotteryTargets(p.lottery).length,0).toFixed(2)),claimed:mixedRotors.claimed,confident:true,reasons:mixedRotors.rows.map(p=>`${p.lottery}${p.pool}${p.play==='circle6'?'组六':'组三'}全倒${p.stake}元${p.subtotal!==null&&p.subtotal!==p.stake?`，原报小计${p.subtotal}元不符`:''}`)};
   const mixedTwoCodes=parseMixedTwoCodeGroups(text);
   if(mixedTwoCodes?.incomplete)return {amount:'',claimed:mixedTwoCodes.claimed,confident:false,reasons:['两码组合或直组号码、金额不完整。'],needs:['请核对每段号码和金额。']};
-  if(mixedTwoCodes){const amount=(mixedTwoCodes.codes.length*mixedTwoCodes.groupStake*2+mixedTwoCodes.numbers.length*mixedTwoCodes.basicStake*2)*lotteryTargets(mixedTwoCodes.lottery).length;return {amount:Number(amount.toFixed(2)),claimed:mixedTwoCodes.claimed,confident:false,reasons:[`两码${mixedTwoCodes.codes.join('、')}组六、组三各${mixedTwoCodes.groupStake}元；${mixedTwoCodes.numbers.length}个号码直组各${mixedTwoCodes.basicStake}元，共${amount}元`],needs:['两码组六的中奖条件及赔率尚未确认，请人工核对后再记录或核奖。']};}
+  if (mixedTwoCodes) {
+    const { lottery, codes, groupStake, numbers, basicStake, claimed } = mixedTwoCodes;
+    const amount = (codes.length * groupStake * 2 + numbers.length * basicStake * 2) * lotteryTargets(lottery).length;
+    return { amount: Number(amount.toFixed(2)), claimed, confident: true,
+      reasons: [`两码${codes.join('、')}双飞、两码组三各${money(groupStake)}元；${numbers.length}个号码直选、组选各${money(basicStake)}元，共${money(amount)}元`] };
+  }
   const trailingPositionGroups=parseTrailingLotteryPositionAndGroups(text);
   if(trailingPositionGroups?.incomplete)return {amount:'',claimed:trailingPositionGroups.claimed,confident:false,reasons:['定位或复式号码、彩种、金额不完整。'],needs:['请逐段核对号码、倍数和金额。']};
   if(trailingPositionGroups){const reasons=[],amount=trailingPositionGroups.parts.reduce((sum,p)=>{const factor=lotteryTargets(p.lottery).length,count=p.type==='position'?p.position.百.length*p.position.十.length*p.position.个.length:1,total=Number((count*p.stake*factor).toFixed(2));reasons.push(p.type==='position'?`${p.lottery}定位${count}注×${p.stake}元=${total}元；原报${p.subtotal}元${p.subtotal!==total?'不符':''}`:`${p.lottery}${p.pool}${p.type==='group6Multi'?'组六':'组三'}各${p.stake}元，共${total}元`);return sum+total;},0);return {amount:Number(amount.toFixed(2)),claimed:trailingPositionGroups.claimed,confident:true,reasons};}
@@ -7326,7 +7331,17 @@ function scanEntryForDraw(entry, lottery, draw) {
   const mixedRotors=parseMixedRotorRows(entry.original||'');
   if(mixedRotors&&/^\d{3}$/.test(draw)){if(mixedRotors.incomplete)return [];const wins=[],set=new Set(draw);for(const p of mixedRotors.rows){if(!lotteryTargets(p.lottery).includes(lottery)||set.size!==(p.play==='circle6'?3:2)||![...set].every(x=>p.pool.includes(x)))continue;const play=plays[p.play];wins.push(makeWinningEntry(entry,lottery,play.name,p.pool,p.stake,play.prize/play.baseBySize[p.pool.length],wins.length));}return wins;}
   const mixedTwoCodes=parseMixedTwoCodeGroups(entry.original||'');
-  if(mixedTwoCodes)return [];
+  if (mixedTwoCodes) {
+    if (mixedTwoCodes.incomplete || !/^\d{3}$/.test(draw) || !lotteryTargets(mixedTwoCodes.lottery).includes(lottery)) return [];
+    const { codes, groupStake, numbers, basicStake } = mixedTwoCodes;
+    const sections = [
+      { original: `${lottery} ${codes.join(' ')} 组六组三各${groupStake}元`, amount: codes.length * groupStake * 2 },
+      { original: `${lottery} ${numbers.join(' ')} 直${basicStake}元组${basicStake}元`, amount: numbers.length * basicStake * 2 }
+    ];
+    return sections.flatMap((section, index) =>
+      scanEntryForDraw({ ...entry, ...section, lotteries: [lottery] }, lottery, draw)
+        .map(win => ({ ...win, id: `${win.id}-mixed-two-code-${index}` })));
+  }
   const trailingPositionGroups=parseTrailingLotteryPositionAndGroups(entry.original||'');
   if(trailingPositionGroups&&/^\d{3}$/.test(draw)){
     if(trailingPositionGroups.incomplete)return [];const wins=[],set=new Set(draw);
