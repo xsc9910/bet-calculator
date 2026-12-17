@@ -692,27 +692,47 @@ function formatBetTime(value) {
 function renderBetPreview() {
   // 投注内容只显示当前统计；结束统计后此处会自然清空，历史记录仍保留在金额总表。
   const query = $('betPreviewSearchInput').value.trim().toLowerCase();
-  const recent = entriesForBetBatch('active')
-    .filter(entry => entry.original && (!query || entry.original.toLowerCase().includes(query)))
-    .slice().reverse();
+  const records = entriesForBetBatch('active');
+  const isMulti = currentEntryMode === 'multi';
+  const items = isMulti && multiPreviewBatchId === activeBetBatchId ? multiPreview : [];
+  const recordsById = new Map(records.map(entry => [entry.id, entry]));
+  const currentIds = new Set(items.map(item => item.recordId).filter(Boolean));
+  const prior = records.filter(entry => !currentIds.has(entry.id));
+  if (!isMulti) prior.reverse();
+  const current = items.flatMap((item, index) => {
+    const record = recordsById.get(item.recordId);
+    if (item.recorded && !record) return [];
+    const entry = record || {
+      original: item.body,
+      amount: item.result.amount,
+      claimed: item.result.claimed,
+      lotteries: item.lotteries,
+      sender: item.sender,
+      messageTime: item.time
+    };
+    return [{ ...entry, previewIndex: index + 1, pending: !record, blocked: !item.result.confident }];
+  });
+  const recent = [...prior, ...current].filter(entry => entry.original && entry.original.toLowerCase().includes(query));
   $('betPreviewList').innerHTML = recent.length ? recent.map(entry => {
     const anomaly = anomalyFor(entry);
     const targets = entryLotteryTargets(entry);
     return `<article class="bet-preview-item">
       <div class="bet-preview-meta">
-        <time>时间：${formatBetTime(entry.createdAt)}</time>
-        <span class="batch-tag">${batchLabel(entryBatchId(entry))}</span>
+        ${entry.previewIndex ? `<span>第${entry.previewIndex}条</span>` : `<time>时间：${formatBetTime(entry.createdAt)}</time>`}
+        <span class="batch-tag">${escapeHtml(batchLabel(entryBatchId(entry)))}</span>
         <span class="tag ${targets.length > 1 ? 'mixed' : targets[0] === '体彩' ? 'sports' : 'welfare'}">${targets.length > 1 ? '福+体' : targets[0]}</span>
       </div>
       <div class="bet-preview-copy">${entry.sender || entry.messageTime ? `<small class="chat-source">${escapeHtml([entry.sender, entry.messageTime].filter(Boolean).join(' · '))}</small>` : ''}${escapeHtml(entry.original)}</div>
       <div class="bet-preview-result">
-        <strong>${money(Number(entry.amount) || 0)}</strong>
-        <span class="${anomaly ? 'preview-anomaly' : 'preview-ok'}">${anomaly || '金额相符'}</span>
-        <button class="preview-detail" data-record="${entry.record}" type="button">详</button>
-        <button class="preview-refund" data-id="${entry.id}" data-record="${entry.record}" type="button">退</button>
+        <strong>${entry.amount === '' ? '--' : money(Number(entry.amount) || 0)}</strong>
+        ${entry.pending
+          ? `<span class="${entry.blocked || anomaly ? 'preview-anomaly' : ''}">${entry.blocked ? '需人工处理' : anomaly ? `待记录 · ${anomaly}` : '待记录'}</span>`
+          : `<span class="${anomaly ? 'preview-anomaly' : 'preview-ok'}">${anomaly || (entry.previewIndex ? '已记录' : '金额相符')}</span>
+             <button class="preview-detail" data-record="${entry.record}" type="button">详</button>
+             <button class="preview-refund" data-id="${entry.id}" data-record="${entry.record}" type="button">退</button>`}
       </div>
     </article>`;
-  }).join('') : `<div class="bet-preview-empty">${query ? '当前统计中没有匹配的下注原文。' : '计算并记录后，投注内容会显示在这里。'}</div>`;
+  }).join('') : `<div class="bet-preview-empty">${query ? '当前统计中没有匹配的下注原文。' : isMulti ? '试算后，投注内容会按原文顺序显示在这里。' : '计算并记录后，投注内容会显示在这里。'}</div>`;
 }
 
 function escapeHtml(value) {
@@ -8523,7 +8543,9 @@ $('claimedBetAmount').oninput = updateBetCheck;
 let currentEntryMode = 'auto';
 let multiPreview = [];
 let multiPreviewSource = '';
-const multiRecordedKeys = new Set();
+let multiPreviewBatchId;
+let multiCalcTimer;
+const multiRecordedKeys = new Map();
 
 function isChatTimeLine(line) {
   return /^(?:\d{4}年\d{1,2}月\d{1,2}日|\d{4}[-/]\d{1,2}[-/]\d{1,2})\s+\d{1,2}:\d{2}(?::\d{2})?$/.test(line.trim());
@@ -8651,14 +8673,22 @@ function renderMultiBetPreview() {
     }
     host.append(card);
   });
+  renderBetPreview();
 }
 
 $('multiBetText').oninput = () => {
   multiPreview = [];
   multiPreviewSource = '';
   renderMultiBetPreview();
+  clearTimeout(multiCalcTimer);
+  if ($('multiAutoMode').checked && $('multiBetText').value.trim()) {
+    multiCalcTimer = setTimeout(() => {
+      if (currentEntryMode === 'multi' && $('multiAutoMode').checked) previewMultiBets();
+    }, 300);
+  }
 };
-$('parseMultiBets').onclick = () => {
+function previewMultiBets() {
+  clearTimeout(multiCalcTimer);
   const source = $('multiBetText').value.trim();
   if (!source) { toast('请先粘贴聊天记录'); return; }
   const chunks = splitMultiBetMessages(source);
@@ -8668,19 +8698,31 @@ $('parseMultiBets').onclick = () => {
     const mismatch = result.confident && result.amount !== '' && result.claimed !== '' && result.claimed != null
       && Math.round(Number(result.amount) * 100) !== Math.round(Number(result.claimed) * 100);
     const recordKey = `${activeBetBatchId}|${fingerprint}|${index}|${chunk.body}`;
-    const recorded = multiRecordedKeys.has(recordKey);
-    return {...chunk, result, mismatch, lotteries: lotteryTargets(chunk.body), selected: !recorded && result.confident && result.amount !== '' && !mismatch, recorded, recordKey};
+    const recordId = multiRecordedKeys.get(recordKey);
+    const recorded = Boolean(recordId);
+    return {...chunk, result, mismatch, lotteries: lotteryTargets(chunk.body), selected: !recorded && result.confident && result.amount !== '' && !mismatch, recorded, recordKey, recordId};
   });
   multiPreviewSource = source;
+  multiPreviewBatchId = activeBetBatchId;
   renderMultiBetPreview();
+}
+$('parseMultiBets').onclick = previewMultiBets;
+$('multiAutoMode').checked = localStorage.getItem('lottery-multi-auto-mode') === '1';
+$('multiAutoMode').onchange = () => {
+  const enabled = $('multiAutoMode').checked;
+  localStorage.setItem('lottery-multi-auto-mode', enabled ? '1' : '0');
+  clearTimeout(multiCalcTimer);
+  if (enabled && $('multiBetText').value.trim() && !multiPreview.length) previewMultiBets();
+  toast(enabled ? '多条自动计算已开启' : '多条自动计算已关闭');
 };
 $('recordMultiBets').onclick = () => {
-  if (!multiPreview.length || multiPreviewSource !== $('multiBetText').value.trim()) { toast('内容已变化，请重新拆分试算'); return; }
+  if (!multiPreview.length || multiPreviewBatchId !== activeBetBatchId || multiPreviewSource !== $('multiBetText').value.trim()) { toast('内容或批次已变化，请重新拆分试算'); return; }
   const chosen = multiPreview.filter(item => item.selected && !item.recorded && item.result.confident && item.result.amount !== '');
   if (!chosen.length) { toast('请先选择可记录的条目'); return; }
   for (const item of chosen) {
+    const id = `bet-multi-${Date.now()}-${betEntries.length}`;
     betEntries.push({
-      id: `bet-multi-${Date.now()}-${betEntries.length}`,
+      id,
       record: betEntries.length + 1,
       original: item.body,
       amount: Number(item.result.amount),
@@ -8694,7 +8736,8 @@ $('recordMultiBets').onclick = () => {
     });
     item.recorded = true;
     item.selected = false;
-    multiRecordedKeys.add(item.recordKey);
+    item.recordId = id;
+    multiRecordedKeys.set(item.recordKey, id);
   }
   saveBetEntries();
   render();
@@ -8702,6 +8745,7 @@ $('recordMultiBets').onclick = () => {
   toast(`已记录${chosen.length}条，未选中及待处理条目仍保留`);
 };
 $('clearMultiBets').onclick = () => {
+  clearTimeout(multiCalcTimer);
   $('multiBetText').value = '';
   multiPreview = [];
   multiPreviewSource = '';
@@ -8722,6 +8766,7 @@ function setEntryMode(mode) {
   $('singleRawTextWrapper').classList.toggle('hidden', multiple);
   $('autoEntryPanel').classList.toggle('hidden', !automatic);
   $('entryAutoControl').classList.toggle('hidden', !automatic);
+  $('multiAutoControl').classList.toggle('hidden', !multiple);
   $('manualEntryPanel').classList.toggle('hidden', !manual);
   $('multiEntryPanel').classList.toggle('hidden', !multiple);
   $('betCheckStatus').classList.toggle('hidden', multiple);
@@ -8736,6 +8781,9 @@ function setEntryMode(mode) {
     setPlainParseDetails('请填写人工计算金额');
     updateBetCheck();
   }
+  clearTimeout(multiCalcTimer);
+  renderBetPreview();
+  if (multiple && $('multiAutoMode').checked && $('multiBetText').value.trim() && !multiPreview.length) previewMultiBets();
   if (automatic && $('autoMode').checked && $('rawBetText').value.trim()) runAutoBetCalculation({ record: false });
 }
 $('autoEntryTab').onclick = () => setEntryMode('auto');

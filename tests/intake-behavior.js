@@ -1,3 +1,4 @@
+const assert = require('node:assert/strict');
 const fs = require('fs');
 
 const source = fs.readFileSync('app.js', 'utf8');
@@ -38,6 +39,38 @@ try {
     throw new Error('点击计算并记录后，应写入试算金额');
   }
   console.log('PASS 关闭自动计算后仅试算，点击后记录');
+  get('multiEntryTab').onclick();
+  const multiInput = get('multiBetText');
+  multiInput.value = '福111直1元\n\n体222直2元';
+  multiInput.oninput();
+  assert.equal(get('multiBetSummary').textContent, '尚未拆分');
+  get('multiAutoMode').checked = true;
+  get('multiAutoMode').onchange();
+  assert.match(get('multiBetSummary').textContent, /拆出2条/);
+  const verifyOrder = () => {
+    const preview = get('betPreviewList').innerHTML;
+    assert.match(preview, /第1条[\s\S]*福111直1元[\s\S]*第2条[\s\S]*体222直2元/);
+    assert.equal(preview.match(/福111直1元/g).length, 1);
+    assert.equal(preview.match(/体222直2元/g).length, 1);
+    return preview;
+  };
+  assert.match(verifyOrder(), /待记录/);
+  assert.equal(app.entries().length, 1);
+  multiInput.oninput();
+  assert.match(get('multiBetSummary').textContent, /拆出2条/);
+  get('recordMultiBets').onclick();
+  assert.deepEqual(app.entries().slice(1).map(entry => entry.original), ['福111直1元', '体222直2元']);
+  assert.match(verifyOrder(), /已记录/);
+  get('multiAutoMode').checked = false;
+  get('multiAutoMode').onchange();
+  multiInput.value = '福333直1元';
+  multiInput.oninput();
+  assert.equal(get('multiBetSummary').textContent, '尚未拆分');
+  get('parseMultiBets').onclick();
+  assert.match(get('betPreviewList').innerHTML, /福333直1元/);
+  assert.equal(app.entries().length, 3);
+  assert.equal(get('autoMode').checked, false);
+  console.log('PASS 多条自动试算开关、右侧原文顺序、确认记录及手动试算');
 } finally {
   global.setTimeout = originalSetTimeout;
 }
