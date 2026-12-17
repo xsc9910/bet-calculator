@@ -1,4 +1,4 @@
-const ENTRY_CLEAR_DELAY_MS = 500;
+const ENTRY_CLEAR_DELAY_MS = 300;
 const STORAGE_KEY = 'lottery-checker-v1';
 const BET_STORAGE_KEY = 'lottery-bet-ledger-v1';
 const BET_BATCH_STORAGE_KEY = 'lottery-bet-batches-v1';
