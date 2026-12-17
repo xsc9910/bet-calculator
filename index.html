@@ -107,6 +107,7 @@
               <textarea id="multiBetText" rows="11" placeholder="粘贴多条聊天记录；可含昵称、日期时间和多行投注正文。无聊天头时请用空行分隔每条。"></textarea>
             </label>
             <p class="multi-hint">开启自动计算后，粘贴即试算并记录金额相符的条目。金额不符或无法识别的条目留待核对。</p>
+            <label class="multi-hint"><input id="multiLineMode" type="checkbox"> 每行是一条（适合单行投注，粘贴前勾选）</label>
             <div class="multi-actions">
               <button id="parseMultiBets" type="button" class="primary">拆分并试算</button>
               <button id="recordMultiBets" type="button" disabled>记录选中条目</button>
@@ -374,7 +375,7 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script src="startup-diagnostics.js?v=20261203-ios-diagnostics"></script>
-<script src="app.js?v=20261217-mobile-chat-times"></script>
+<script src="app.js?v=20261217-multi-line-mode"></script>
 <script src="mobile-nav.js?v=20261203-ios-diagnostics"></script>
 </body>
 </html>

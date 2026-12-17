@@ -19,3 +19,5 @@ for (const [index, [name, input]] of cases.entries()) {
   console.log(name + ': ' + JSON.stringify(chunks));
 }
 assert.strictEqual(split(cases[3][1])[1].sender, '乙');
+assert.strictEqual(split(cases[1][1], true).length, 2);
+assert.strictEqual(split('福123一直\r\n\r\n体456一组', true).length, 2);

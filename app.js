@@ -8581,9 +8581,10 @@ function isChatSenderLine(line) {
   return value.length > 0 && value.length <= 40 && !/\d{3}|直选|组选|组六|组三|独胆|双飞|\d+\s*(?:米|元|倍|块|毛|角)/i.test(value);
 }
 
-function splitMultiBetMessages(source) {
+function splitMultiBetMessages(source, lineMode = false) {
   const input = source.replace(/\r\n?/g, '\n').replace(/&#x20;|&nbsp;/gi, ' ').trim();
   if (!input) return [];
+  if (lineMode) return input.split('\n').map(body => body.trim()).filter(Boolean).map(body => ({sender: '', time: '', body}));
   const lines = input.split('\n');
   const timed = lines.some(isChatTimeLine);
   let chunks = [];
@@ -8735,8 +8736,9 @@ function previewMultiBets(record = false) {
     finishMultiBetPreview(source, record || $('multiAutoMode').checked);
     return;
   }
-  const chunks = splitMultiBetMessages(source);
-  const fingerprint = multiSourceFingerprint(source);
+  const lineMode = $('multiLineMode').checked;
+  const chunks = splitMultiBetMessages(source, lineMode);
+  const fingerprint = multiSourceFingerprint(`${lineMode ? 'line' : 'chat'}|${source}`);
   multiPreview = chunks.map((chunk, index) => {
     const recordKey = `${activeBetBatchId}|${fingerprint}|${index}|${chunk.body}`;
     const recordId = multiRecordedKeys.get(recordKey);
