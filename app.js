@@ -8632,6 +8632,21 @@ function multiSourceFingerprint(source) {
   return `${source.length}-${hash >>> 0}`;
 }
 
+function updateMultiBetCalculation(item, body) {
+  const result = autoCalculateBet(body);
+  const mismatch = result.confident && result.amount !== '' && result.claimed !== '' && result.claimed != null
+    && Math.round(Number(result.amount) * 100) !== Math.round(Number(result.claimed) * 100);
+  Object.assign(item, { body, result, mismatch, lotteries: lotteryTargets(body),
+    selected: !item.recorded && result.confident && result.amount !== '' && !mismatch });
+}
+
+function correctMultiBet(item, body) {
+  if (item.recorded || !multiPreview.includes(item) || multiPreviewBatchId !== activeBetBatchId) return;
+  if (!body.trim()) { toast('请输入更正后的投注原文'); return; }
+  updateMultiBetCalculation(item, body.trim());
+  if (!$('multiAutoMode').checked || !item.selected || !recordSelectedMultiBets(true, item)) renderMultiBetPreview();
+}
+
 function renderMultiBetPreview() {
   const host = $('multiBetResults');
   host.replaceChildren();
@@ -8676,6 +8691,24 @@ function renderMultiBetPreview() {
     amounts.className = 'multi-result-amounts';
     amounts.textContent = `彩票：${item.lotteries.join(' + ')}  ·  原金额：${item.result.claimed === '' || item.result.claimed == null ? '--' : money(Number(item.result.claimed))}${item.mismatch ? `  ·  ${anomalyFor({amount: item.result.amount, claimed: item.result.claimed})}` : ''}`;
     card.append(top, body, amounts);
+    if (!item.recorded && (item.mismatch || !item.result.confident)) {
+      const edit = document.createElement('button');
+      edit.type = 'button';
+      edit.textContent = '修改并试算';
+      edit.onclick = () => {
+        const input = document.createElement('textarea');
+        input.rows = 5;
+        input.value = item.body;
+        input.setAttribute('aria-label', `修改第${index + 1}条投注原文`);
+        const calculate = document.createElement('button');
+        calculate.type = 'button';
+        calculate.textContent = '试算此条';
+        calculate.onclick = () => correctMultiBet(item, input.value);
+        edit.replaceWith(input, calculate);
+        input.focus();
+      };
+      card.append(edit);
+    }
     if (!item.result.confident) {
       const why = document.createElement('div');
       why.className = 'multi-result-reason';
@@ -8730,13 +8763,11 @@ function previewMultiBets(record = false) {
   const chunks = splitMultiBetMessages(source);
   const fingerprint = multiSourceFingerprint(source);
   multiPreview = chunks.map((chunk, index) => {
-    const result = autoCalculateBet(chunk.body);
-    const mismatch = result.confident && result.amount !== '' && result.claimed !== '' && result.claimed != null
-      && Math.round(Number(result.amount) * 100) !== Math.round(Number(result.claimed) * 100);
     const recordKey = `${activeBetBatchId}|${fingerprint}|${index}|${chunk.body}`;
     const recordId = multiRecordedKeys.get(recordKey);
-    const recorded = Boolean(recordId);
-    return {...chunk, result, mismatch, lotteries: lotteryTargets(chunk.body), selected: !recorded && result.confident && result.amount !== '' && !mismatch, recorded, recordKey, recordId};
+    const item = { ...chunk, recordKey, recordId, recorded: Boolean(recordId) };
+    updateMultiBetCalculation(item, chunk.body);
+    return item;
   });
   multiPreviewSource = source;
   multiPreviewBatchId = activeBetBatchId;
@@ -8757,10 +8788,10 @@ $('multiAutoMode').onchange = () => {
   toast(enabled ? '多条自动计算已开启' : '多条自动计算已关闭');
   if (enabled && $('multiBetText').value.trim()) previewMultiBets(true);
 };
-function recordSelectedMultiBets(automatic = false) {
+function recordSelectedMultiBets(automatic = false, onlyItem = null) {
   const draft = $('multiBetText').value.trim();
   if (!multiPreview.length || multiPreviewBatchId !== activeBetBatchId || (draft && draft !== multiPreviewSource)) { toast('内容或批次已变化，请重新拆分试算'); return; }
-  const chosen = multiPreview.filter(item => item.selected && !item.recorded && item.result.confident && item.result.amount !== '');
+  const chosen = multiPreview.filter(item => (!onlyItem || onlyItem === item) && item.selected && !item.recorded && item.result.confident && item.result.amount !== '');
   if (!chosen.length) {
     if (!automatic) toast('请先选择可记录的条目');
     return false;

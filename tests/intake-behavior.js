@@ -23,7 +23,7 @@ global.setTimeout = callback => { callback(); return 0; };
 
 try {
   const app = Function('localStorage', 'document', 'confirm', 'navigator',
-    `${source}; return { entries: () => betEntries, preview: () => multiPreview };`
+    `${source}; return { entries: () => betEntries, preview: () => multiPreview, correct: correctMultiBet };`
   )(localStorageMock, documentMock, () => false, { clipboard: { writeText() {} } });
 
   const text = '福123 456直组各一倍';
@@ -97,6 +97,11 @@ try {
   multiInput.value = '福888直1元';
   multiInput.oninput({inputType:'insertText'});
   assert.equal(app.entries().length, 7, '键入时只试算');
+  multiInput.value = '福901直1元\n\n体902直2元合计9元\n\n福903直3元';
+  multiInput.oninput({inputType:'insertFromPaste'});
+  app.correct(app.preview()[1], '体902直2元合计2元');
+  assert.deepEqual(app.entries().slice(-3).map(entry => entry.original), ['福901直1元','体902直2元合计2元','福903直3元']);
+  assert.match(get('betPreviewList').innerHTML, /福903直3元[\s\S]*体902直2元合计2元[\s\S]*福901直1元/);
   let clearPreview;
   global.setTimeout = (callback, delay) => {
     if (delay === 300) clearPreview = callback;
