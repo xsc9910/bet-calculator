@@ -8719,11 +8719,12 @@ $('recordMultiBets').onclick = () => {
   if (!multiPreview.length || multiPreviewBatchId !== activeBetBatchId || multiPreviewSource !== $('multiBetText').value.trim()) { toast('内容或批次已变化，请重新拆分试算'); return; }
   const chosen = multiPreview.filter(item => item.selected && !item.recorded && item.result.confident && item.result.amount !== '');
   if (!chosen.length) { toast('请先选择可记录的条目'); return; }
+  const nextEntries = betEntries.slice();
+  const sourceOrder = new Map(multiPreview.flatMap((item, index) => item.recordId ? [[item.recordId, index]] : []));
   for (const item of chosen) {
-    const id = `bet-multi-${Date.now()}-${betEntries.length}`;
-    betEntries.push({
+    const id = `bet-multi-${Date.now()}-${nextEntries.length}`;
+    const entry = {
       id,
-      record: betEntries.length + 1,
       original: item.body,
       amount: Number(item.result.amount),
       noteCount: calculateActualNoteCount(item.body),
@@ -8733,12 +8734,19 @@ $('recordMultiBets').onclick = () => {
       createdAt: new Date().toISOString(),
       sender: item.sender,
       messageTime: item.time
-    });
+    };
+    const position = multiPreview.indexOf(item);
+    const nextIndex = nextEntries.findIndex(saved => sourceOrder.get(saved.id) > position);
+    const previousIndex = nextEntries.findLastIndex(saved => sourceOrder.get(saved.id) < position);
+    const insertAt = nextIndex >= 0 ? nextIndex : previousIndex >= 0 ? previousIndex + 1 : nextEntries.length;
+    nextEntries.splice(insertAt, 0, entry);
+    sourceOrder.set(id, position);
     item.recorded = true;
     item.selected = false;
     item.recordId = id;
     multiRecordedKeys.set(item.recordKey, id);
   }
+  betEntries = nextEntries.map((entry, index) => ({ ...entry, record: index + 1 }));
   saveBetEntries();
   render();
   renderMultiBetPreview();
