@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#f7f8f4">
   <title>投注计算台</title>
-  <link rel="stylesheet" href="styles.css?v=20261109-input-clear-fix">
+  <link rel="stylesheet" href="styles.css?v=20261217-batch-wins">
   <link rel="stylesheet" href="mobile.css?v=20261203-mobile-nav">
 </head>
 <body>
@@ -15,9 +15,10 @@
       <h1>投注计算台</h1>
     </div>
     <div class="draw-strip" aria-label="开奖号码">
+      <label class="draw-batch">核奖批次 <select id="winBatchFilter" aria-label="核奖批次"></select></label>
       <label>福彩3D <input id="welfareDraw" placeholder="000" inputmode="numeric" maxlength="3"></label>
       <label>排列三 <input id="sportsDraw" placeholder="000" inputmode="numeric" maxlength="3"></label>
-      <button id="applyDraws" class="primary">应用开奖</button>
+      <button id="applyDraws" class="primary">核奖此批次</button>
     </div>
   </header>
 
@@ -172,7 +173,7 @@
       <div class="panel-head">
         <div>
           <h2>当前中奖清单</h2>
-          <p>按顶部开奖号自动查找命中记录，重复号码不去重。</p>
+          <p>开奖号在各批次间共用。清单显示所选批次的投注原文和命中号码。</p>
         </div>
         <div class="actions">
           <button id="copyFormula">复制加法合计</button>
@@ -181,7 +182,6 @@
         </div>
       </div>
       <div class="filters">
-        <select id="winBatchFilter" aria-label="中奖批次筛选"></select>
         <div class="segmented" role="group" aria-label="彩票筛选">
           <button class="filter active" data-filter="all">全部</button>
           <button class="filter" data-filter="福彩">福彩</button>

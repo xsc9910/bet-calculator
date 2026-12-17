@@ -17,3 +17,17 @@ assert.equal(api.scanEntryForDraw({id:'pair-rows',original,amount:40},'体彩','
 assert.equal(api.scanEntryForDraw({id:'pair-rows',original,amount:40},'福彩','121').length,0);
 assert.equal(api.scanEntryForDraw({id:'pair-rows',original,amount:40},'体彩','123').length,0);
 console.log(`TWO_CODE_SHARED_MULTILINE passed=${cases.length}`);
+
+const mixedOriginal = '12 34 56 组六组三各一倍';
+for (const [draw, expected] of [
+  ['123', [['双飞：12', 10]]],
+  ['112', [['双飞：12', 10], ['两码组三：12', 10]]],
+  ['999', []]
+]) {
+  const wins = api.scanEntryForDraw({ id: 'mixed-two-code', original: mixedOriginal, amount: 60 }, '福彩', draw);
+  assert.deepEqual(wins.map(win => [win.match, win.stake]), expected);
+}
+for (const original of ['体12 34 56 组六各一倍', '体12\n34\n56\n组六各一倍']) {
+  const wins = api.scanEntryForDraw({ id: 'two-code-fly', original, amount: 30 }, '体彩', '123');
+  assert.deepEqual(wins.map(win => [win.match, win.stake]), [['双飞：12', 10]]);
+}

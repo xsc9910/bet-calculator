@@ -55,11 +55,15 @@ const plays = {
   custom: { name: '自定义赔率' }
 };
 
-let entries = loadEntries();
+const winningState = loadWinningState();
+let entries = winningState.entries;
+let batchDraws = winningState.batchDraws;
 let betEntries = loadBetEntries();
 let betBatches = loadBetBatches();
 let activeBetBatchId = loadActiveBetBatchId();
 let currentBetBatchFilter = 'active';
+let winningBatchFilter = 'active';
+let sharedDraws = winningState.sharedDraws || batchDraws[activeBetBatchId] || Object.values(batchDraws).at(-1) || {};
 let currentFilter = 'all';
 
 const $ = (id) => document.getElementById(id);
@@ -69,18 +73,24 @@ const signedMoneyFormula = values => values.map((value, index) => `${index && Nu
 const normalize3 = (value) => String(value).replace(/\D/g, '').slice(0, 3).padStart(3, '0');
 const tokens = (value) => value.split(/[\s,，.。+\-\/\\*;；:：]+/).map(v => v.trim()).filter(Boolean);
 
-function loadEntries() {
+function loadWinningState() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (!Array.isArray(saved)) return [];
-    const actualEntries = saved.filter(entry => !String(entry.id || '').startsWith('seed-'));
-    if (actualEntries.length !== saved.length) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(actualEntries));
-    }
-    return actualEntries;
-  } catch { return []; }
+    const rows = Array.isArray(saved) ? saved : saved?.entries;
+    return {
+      entries: Array.isArray(rows) ? rows.filter(entry => !String(entry.id || '').startsWith('seed-')) : [],
+      batchDraws: saved?.batchDraws || {},
+      sharedDraws: saved?.sharedDraws
+    };
+  } catch { return { entries: [], batchDraws: {} }; }
 }
-function saveEntries() { localStorage.setItem(STORAGE_KEY, JSON.stringify(entries)); }
+function saveWinningState(nextEntries, nextDraws = batchDraws, nextSharedDraws = sharedDraws) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ entries: nextEntries, batchDraws: nextDraws, sharedDraws: nextSharedDraws }));
+  entries = nextEntries;
+  batchDraws = nextDraws;
+  sharedDraws = nextSharedDraws;
+}
+function saveEntries() { saveWinningState(entries); }
 function loadBetEntries() {
   try {
     const saved = JSON.parse(localStorage.getItem(BET_STORAGE_KEY));
@@ -143,30 +153,59 @@ function batchRecordNumber(entry) {
 function sourceBetForWinningEntry(entry) {
   if(entry.sourceBetId){const source=betRecordIndex().byId.get(entry.sourceBetId);if(source)return source;}
   const id = String(entry.id || '');
+  if (!id.startsWith('auto-win-')) return null;
   return betEntries.find(candidate => id.startsWith(`auto-win-${candidate.id}-`)) || null;
 }
 function winningEntryBatchId(entry) {
   return entry.batchId || sourceBetForWinningEntry(entry)?.batchId || activeBetBatchId;
 }
+function winningEntryOriginal(entry) {
+  return entry.original || sourceBetForWinningEntry(entry)?.original || '';
+}
+function renderWinningContent(entry) {
+  const original = winningEntryOriginal(entry);
+  const [play, ...details] = String(entry.match || '').split('：');
+  const hit = entry.hit ?? details.join('：');
+  if (!hit) return escapeHtml(original || entry.match || '');
+  const normalize = value => value.toUpperCase().replace(/\\?\*|×/g, 'X');
+  const code = normalize(String(hit));
+  const canHighlight = /^[\dX]+$/.test(code) && /\d/.test(code);
+  let previous = 0;
+  let marked = '';
+  if (canHighlight) {
+    for (const token of original.matchAll(/(?<![\da-zA-Z*×])(?:[\dXx×]|\\?\*)+(?![\da-zA-Z*×])/g)) {
+      const end = token.index + token[0].length;
+      if (normalize(token[0]) !== code || /^\s*(?:元|米|块|毛|角|倍|注|期)/.test(original.slice(end))) continue;
+      marked += escapeHtml(original.slice(previous, token.index)) + `<mark class="win-hit">${escapeHtml(token[0])}</mark>`;
+      previous = end;
+    }
+  }
+  const source = original ? `<div class="win-original">${marked}${escapeHtml(original.slice(previous))}</div>` : '';
+  return `${source}<div class="win-match">${escapeHtml(entry.playName || (details.length ? play : '命中'))} <mark class="win-hit">${escapeHtml(hit)}</mark></div>`;
+}
 function winningEntryRecordNumber(entry) {
   const source = sourceBetForWinningEntry(entry);
   return source ? batchRecordNumber(source) : Number(entry.batchRecord) || Number(entry.record) || 1;
 }
-function winningEntryDisplayRecord(entry) {
-  const number = winningEntryRecordNumber(entry);
-  return currentBetBatchFilter === 'all'
-    ? `${batchLabel(winningEntryBatchId(entry))}-${number}`
-    : String(number);
+function selectedWinningBatchId() {
+  return winningBatchFilter === 'active' ? activeBetBatchId : winningBatchFilter;
 }
 function entriesForBetBatch(filter = currentBetBatchFilter) {
   if (filter === 'all') return betEntries;
   const batchId = filter === 'active' ? activeBetBatchId : filter;
   return betEntries.filter(entry => entryBatchId(entry) === batchId);
 }
-function matchesBetBatch(entry, filter = currentBetBatchFilter) {
-  if (filter === 'all') return true;
-  const batchId = filter === 'active' ? activeBetBatchId : filter;
-  return winningEntryBatchId(entry) === batchId;
+function loadSharedDrawInputs() {
+  $('welfareDraw').value = sharedDraws.福彩 || '';
+  $('sportsDraw').value = sharedDraws.体彩 || '';
+  $('drawNumber').value = sharedDraws[$('lottery').value] || '';
+}
+function removeBatchWins(batchId, { deleteBatch = false, automaticOnly = false } = {}) {
+  const nextEntries = entries.filter(entry => winningEntryBatchId(entry) !== batchId
+    || (automaticOnly && !String(entry.id || '').startsWith('auto-win-')));
+  const nextDraws = { ...batchDraws };
+  if (deleteBatch) delete nextDraws[batchId];
+  saveWinningState(nextEntries, nextDraws);
 }
 function batchSummary(batchId) {
   const rows = betEntries.filter(entry => entryBatchId(entry) === batchId);
@@ -176,6 +215,11 @@ function batchLabel(batchId) {
   const batch = betBatches.find(item => item.id === batchId);
   return batch ? batch.label : '当前统计';
 }
+function assignLegacyWinsToBatches() {
+  if (entries.some(entry => !entry.batchId)) {
+    saveWinningState(entries.map(entry => entry.batchId ? entry : { ...entry, batchId: winningEntryBatchId(entry) }));
+  }
+}
 function assignLegacyEntriesToActiveBatch() {
   let changed = false;
   betEntries.forEach(entry => {
@@ -184,16 +228,7 @@ function assignLegacyEntriesToActiveBatch() {
   return changed;
 }
 
-function totals() {
-  return entries.reduce((a, e) => {
-    a[e.lottery] += Number(e.prize) || 0;
-    a.count[e.lottery] += 1;
-    return a;
-  }, { 福彩: 0, 体彩: 0, count: { 福彩: 0, 体彩: 0 } });
-}
-
 function render() {
-  const sum = totals();
   const activeEntries = entriesForBetBatch('active');
   const betTotal = sumMoney(activeEntries.map(entry => entry.amount));
   const anomalyTotal = activeEntries.filter(e => anomalyFor(e)).length;
@@ -203,22 +238,22 @@ function render() {
 
   const q = $('searchInput').value.trim().toLowerCase();
   const winBatchFilter = $('winBatchFilter');
+  if (winningBatchFilter !== 'active' && !betBatches.some(batch => batch.id === winningBatchFilter)) winningBatchFilter = 'active';
   if (winBatchFilter) {
     winBatchFilter.innerHTML = [
-      `<option value="active">当前批次（${activeBetBatch()?.label || '未命名'}）</option>`,
-      '<option value="all">全部批次</option>',
-      ...betBatches.map(batch => `<option value="${batch.id}">${batch.label}</option>`)
+      `<option value="active">当前批次（${escapeHtml(activeBetBatch()?.label || '未命名')}）</option>`,
+      ...betBatches.map(batch => `<option value="${escapeHtml(batch.id)}">${escapeHtml(batch.label)}</option>`)
     ].join('');
-    if (![...winBatchFilter.options].some(option => option.value === currentBetBatchFilter)) currentBetBatchFilter = 'active';
-    winBatchFilter.value = currentBetBatchFilter;
+    winBatchFilter.value = winningBatchFilter;
   }
-  const visible = entries.filter(e => matchesBetBatch(e) && (currentFilter === 'all' || e.lottery === currentFilter) &&
-    (!q || `${e.record} ${e.lottery} ${e.match}`.toLowerCase().includes(q)));
+  const batchId = selectedWinningBatchId();
+  const visible = entries.filter(e => winningEntryBatchId(e) === batchId && (currentFilter === 'all' || e.lottery === currentFilter) &&
+    (!q || `${winningEntryRecordNumber(e)} ${e.lottery} ${e.match} ${winningEntryOriginal(e)}`.toLowerCase().includes(q)));
   $('ledgerBody').innerHTML = visible.length ? visible.map(e => `
     <tr>
-      <td>第${escapeHtml(winningEntryDisplayRecord(e))}条</td>
+      <td>第${escapeHtml(winningEntryRecordNumber(e))}条</td>
       <td><span class="tag ${e.lottery === '福彩' ? 'welfare' : 'sports'}">${e.lottery}</span></td>
-      <td>${escapeHtml(e.match)}</td>
+      <td class="win-content">${renderWinningContent(e)}</td>
       <td class="win-number">${money(Number(e.stake) || 0)}</td>
       <td class="win-number">${money(Number(e.odds) || 0)}</td>
       <td class="win-number">${money(Number(e.prize) || 0)}</td>
@@ -227,7 +262,7 @@ function render() {
 
   const formulaEntries = visible;
   const values = formulaEntries.map(e => money(Number(e.prize) || 0));
-  const total = formulaEntries.reduce((n, e) => n + (Number(e.prize) || 0), 0);
+  const total = sumMoney(formulaEntries.map(entry => entry.prize));
   $('formulaText').textContent = `${values.length ? values.join('+') : '0'}=${money(total)}`;
   renderBetLedger();
   renderBetPreview();
@@ -804,6 +839,7 @@ function calculate({ lottery, playKey, draw, pickText, stake, customBase, custom
 }
 
 function showResult(result, values) {
+  const batchId = selectedWinningBatchId();
   const box = $('calcResult');
   box.classList.remove('empty');
   box.innerHTML = result.hits.length ? `
@@ -814,10 +850,12 @@ function showResult(result, values) {
   if (result.hits.length) $('addResult').onclick = () => {
     const record = values.note.match(/第?(\d+)条?/)?.[1] || `新${entries.length + 1}`;
     const purchaseAmount = result.hits.length * values.stake;
-    entries.push({ id: `custom-${Date.now()}`, record, lottery: values.lottery,
+    entries.push({ id: `custom-${Date.now()}`, record, batchId, lottery: values.lottery,
+      original: values.note || values.pickText, playName: result.playName, hit: result.hits.join('、'),
       match: values.note || `${result.playName}：${result.hits.join('、')}`,
       stake: purchaseAmount, odds: purchaseAmount ? Number((result.prize / purchaseAmount).toFixed(4)) : 0,
       prize: result.prize });
+    winningBatchFilter = batchId;
     saveEntries(); render(); switchTab('ledger'); toast('已加入中奖清单');
   };
 }
@@ -2576,6 +2614,17 @@ function parseSharedTwoCodeRows(text) {
   const amount = chineseAmount(value);
   if (!(amount > 0) || (!unit && amount < 10)) return null;
   return {lottery, selections, play, stake: amount * (unit === '倍' ? 10 : /毛|角/.test(unit || '') ? 0.1 : 1), claimed: extractClaimedAmount(normalized)};
+}
+
+function parseSharedTwoCodeGroupPlays(text) {
+  const normalized = normalizeChineseClaimedTotals(text);
+  const match = normalized.match(/^\s*(福彩体彩|福体|福彩|体彩|排列三|排三|3\s*[Dd]|[福褔体體排])\s*(\d{2}(?:[\s、，,.\/\-]+\d{2})*)\s*(?:组六\s*组三|组三\s*组六)\s*各\s*([零〇一二两三四五六七八九十百]+|\d+(?:\.\d+)?)\s*(倍|元|米|块|毛|角)\s*(?:(?:合计|总计|共计|共)\s*[:：]?\s*\d+(?:\.\d+)?\s*(?:元|米|块)?)?$/i);
+  if (!match) return null;
+  const [, lottery, picks, value, unit] = match;
+  const pairs = picks.match(/\d{2}/g);
+  const stake = chineseAmount(value) * (unit === '倍' ? 10 : /毛|角/.test(unit) ? 0.1 : 1);
+  if (!(stake > 0)) return null;
+  return { lottery, pairs, stake, claimed: extractClaimedAmount(normalized) };
 }
 
 function parseTwoCodeGroup3Order(text) {
@@ -5288,6 +5337,13 @@ function normalizeAuditNotation(value) {
     .replace(/(?<=\d)\s*托\s*(?=\d)/g, '拖')
     .replace(/(?:一直一组|一单一组|一组一直|一组一单)\s*(?:1|一)\s*(元|米|块)(?=\s*(?:$|[\r\n，,；;]|合计|总计|共计|一共|共))/g, '直组各1$1')
     .replace(/(?<!\d)(\d{2})\s*[,，]\s*(?=双?飞)/g, '$1 ')
+    .replace(/^([ \t]*(?:(?:福彩体彩|福体|福彩|体彩|排列三|排三|3\s*[Dd]|[福褔体體排])[ \t]*)?)(?:(\d{2}(?:[ \t、，,.\/\-]+\d{2})*)[ \t]*(?:两码|二码)?组六|(?:两码|二码)?组六[ \t]+(\d{2}(?:[ \t、，,.\/\-]+\d{2})*))[ \t]*(?:各打|各|打)?[ \t]*([零〇一二两三四五六七八九十百]+|\d+(?:\.\d+)?)[ \t]*(倍|毛|角|元|米|块)?(?=[ \t]*(?:$|合计|总计|共计|共))/gi,
+      (original, lottery, before, after, value, unit) => {
+        if (!unit && chineseAmount(value) < 10) return original;
+        const pairs = (before || after).match(/\d{2}/g).join(' ');
+        return `${lottery}${pairs} 双飞各${value}${unit || '元'}`;
+      })
+    .replace(/独胆[ \t]*(\d)[ \t]*[，,、:：][ \t]*(\d{2,}(?:\.\d+)?)(?=[ \t]*(?:$|[\r\n，,、；;]|福彩体彩|福体|福彩|体彩|排列三|排三|[福褔体體排]|合计|总计|共计|共))/g, '独胆$1 $2元')
     .replace(/(?<!独)(?:胆|胆码)\s*(\d)\s*[,，]\s*([零〇一二两三四五六七八九十百]+|\d+(?:\.\d+)?)\s*(毛|角|元|米|块)/g, '独胆$1 $2$3')
     .replace(/(?<!独)(?:胆|胆码)\s*(\d)\s*[-－—]\s*([1-9]\d+(?:\.\d+)?)(?=\s*(?:$|[\r\n]|合计|总计|共))/g, '独胆$1 $2元')
     .replace(/((?:元|米|块|毛|角|倍))\s*[,，]\s*(\d+(?:\.\d+)?)\s*$/, '$1 合计$2');
@@ -6271,6 +6327,13 @@ function autoCalculateBet(text, allowCompound = true) {
   const groupDanFly = parseGroupDanFlyCombination(text);
   if (groupDanFly) return {amount:Number(groupDanFly.parts.reduce((sum,part)=>sum+part.amount,0).toFixed(2)),claimed:groupDanFly.claimed,confident:true,parts:groupDanFly.parts,
     reasons:[`组选、独胆、双飞分别计算：${groupDanFly.parts.map(part=>`${part.original}=${part.amount}元`).join('；')}`]};
+  const sharedTwoCodeGroupPlays = parseSharedTwoCodeGroupPlays(text);
+  if (sharedTwoCodeGroupPlays) {
+    const { lottery, pairs, stake, claimed } = sharedTwoCodeGroupPlays;
+    const subtotal = pairs.length * stake * lotteryTargets(lottery).length;
+    return { amount: Number((2 * subtotal).toFixed(2)), claimed, confident: true,
+      reasons: [`${pairs.length}组两码（${pairs.join('、')}），双飞和两码组三各按每组${money(stake)}元，分别为${money(subtotal)}元`] };
+  }
   const sharedTwoCodeRows = parseSharedTwoCodeRows(text);
   if (sharedTwoCodeRows) return { amount: Number((sharedTwoCodeRows.selections.length * sharedTwoCodeRows.stake * lotteryTargets(sharedTwoCodeRows.lottery).length).toFixed(2)), claimed: sharedTwoCodeRows.claimed, confident: true,
     reasons: [`两码${sharedTwoCodeRows.play}：${sharedTwoCodeRows.selections.join('、')}，各${sharedTwoCodeRows.stake}元${lotteryTargets(sharedTwoCodeRows.lottery).length === 2 ? '，福彩体彩各算一次' : ''}`] };
@@ -7129,6 +7192,7 @@ function makeWinningEntry(entry, lottery, playName, hit, stake, odds, index) {
     batchId: entryBatchId(entry),
     batchRecord: batchRecordNumber(entry),
     lottery,
+    playName, hit,
     match: `${playName}：${hit}`,
     stake: Number(stake.toFixed(2)),
     odds: Number(odds.toFixed(4)),
@@ -7392,6 +7456,17 @@ function scanEntryForDraw(entry, lottery, draw) {
     if(positionDashRows.incomplete||!lotteryTargets(positionDashRows.lottery).includes(lottery))return [];
     const wins=[];for(const row of positionDashRows.rows)if([...row.code].every((digit,index)=>digit==='X'||digit===draw[index]))wins.push(makeWinningEntry(entry,lottery,plays.pos2.name,row.code,row.stake,plays.pos2.prize/plays.pos2.base,wins.length));
     return wins;
+  }
+  const sharedTwoCodeGroupPlays = parseSharedTwoCodeGroupPlays(original);
+  if (sharedTwoCodeGroupPlays && /^\d{3}$/.test(draw)) {
+    const { lottery: selectedLottery, pairs, stake } = sharedTwoCodeGroupPlays;
+    if (!lotteryTargets(selectedLottery).includes(lottery)) return [];
+    return ['双飞', '组三'].flatMap(play => scanEntryForDraw({
+      ...entry,
+      original: `${lottery} ${pairs.join(' ')} ${play}各${stake}元`,
+      amount: pairs.length * stake,
+      lotteries: [lottery]
+    }, lottery, draw));
   }
   const sharedPositionRows=parseSharedRatePositionRows(original);
   if(sharedPositionRows&&/^\d{3}$/.test(draw)){
@@ -7797,6 +7872,16 @@ function scanEntryForDraw(entry, lottery, draw) {
     return wins;
   }
   const sharedTwoCodeRows = parseSharedTwoCodeRows(String(entry.original || ''));
+  if (sharedTwoCodeRows?.play === '组六') {
+    if (!lotteryTargets(sharedTwoCodeRows.lottery).includes(lottery)) return [];
+    for (const pair of sharedTwoCodeRows.selections) {
+      if ([...pair].every(digit => drawDigits.includes(digit))) {
+        const play = plays.doubleFly;
+        wins.push(makeWinningEntry(entry, lottery, play.name, pair, sharedTwoCodeRows.stake, play.prize / play.base, wins.length));
+      }
+    }
+    return wins;
+  }
   if (sharedTwoCodeRows && sharedTwoCodeRows.play === '组三') {
     if (!lotteryTargets(sharedTwoCodeRows.lottery).includes(lottery)) return [];
     for (const pair of sharedTwoCodeRows.selections) if (drawSet.size === 2 && drawDigits.every(digit => pair.includes(digit))) wins.push(makeWinningEntry(entry, lottery, '两码组三', pair, sharedTwoCodeRows.stake, plays.group3Multi.prizeBySize[2] / plays.group3Multi.base, wins.length));
@@ -8118,45 +8203,36 @@ function scanEntryForDraw(entry, lottery, draw) {
   return wins;
 }
 
-function rebuildWinningEntries() {
-  const welfareDigits = $('welfareDraw').value.replace(/\D/g, '');
-  const sportsDigits = $('sportsDraw').value.replace(/\D/g, '');
-  const draws = {
-    福彩: welfareDigits.length === 3 ? welfareDigits : '',
-    体彩: sportsDigits.length === 3 ? sportsDigits : ''
-  };
-  const manualEntries = entries.filter(entry => !String(entry.id || '').startsWith('auto-win-'));
-  const automaticEntries = [];
-  for (const entry of betEntries) {
-    automaticEntries.push(...scanEntryForDraw(entry, '福彩', draws.福彩));
-    automaticEntries.push(...scanEntryForDraw(entry, '体彩', draws.体彩));
-  }
-  entries = [...manualEntries, ...automaticEntries];
-  saveEntries();
-  return automaticEntries.length;
-}
-
 async function rebuildWinningEntriesResponsive(draws, onProgress = () => {}) {
-  const snapshot=betEntries.slice(), source=betEntries, revision=betEntriesRevision;
-  const unchanged=()=>betEntries===source && betEntries.length===snapshot.length && betEntriesRevision===revision
-    && $('welfareDraw').value.replace(/\\D/g,'').slice(0,3)===draws.福彩
-    && $('sportsDraw').value.replace(/\\D/g,'').slice(0,3)===draws.体彩;
-  const automaticEntries=[];
-  const yieldPage=()=>new Promise(resolve=>setTimeout(resolve,0));
-  onProgress(0,snapshot.length);
+  const batchId = selectedWinningBatchId();
+  const snapshot = entriesForBetBatch(batchId);
+  const revision = betEntriesRevision;
+  const source = betEntries;
+  const unchanged = () => betEntries === source && betEntriesRevision === revision
+    && selectedWinningBatchId() === batchId
+    && $('welfareDraw').value.replace(/\D/g, '').slice(0, 3) === draws.福彩
+    && $('sportsDraw').value.replace(/\D/g, '').slice(0, 3) === draws.体彩;
+  const automaticEntries = [];
+  const yieldPage = () => new Promise(resolve => setTimeout(resolve, 0));
+  onProgress(0, snapshot.length);
   await yieldPage();
-  let lastYield=Date.now();
-  for(let index=0;index<snapshot.length;index++){
-    if(!unchanged())return null;
-    if(draws.福彩)automaticEntries.push(...scanEntryForDraw(snapshot[index],'福彩',draws.福彩));
-    if(draws.体彩)automaticEntries.push(...scanEntryForDraw(snapshot[index],'体彩',draws.体彩));
-    if(Date.now()-lastYield>=16 || (index+1)%50===0){onProgress(index+1,snapshot.length);await yieldPage();lastYield=Date.now();}
+  let lastYield = Date.now();
+  for (const [index, entry] of snapshot.entries()) {
+    if (!unchanged()) return null;
+    if (draws.福彩) automaticEntries.push(...scanEntryForDraw(entry, '福彩', draws.福彩));
+    if (draws.体彩) automaticEntries.push(...scanEntryForDraw(entry, '体彩', draws.体彩));
+    if (Date.now() - lastYield >= 16 || (index + 1) % 50 === 0) {
+      onProgress(index + 1, snapshot.length);
+      await yieldPage();
+      lastYield = Date.now();
+    }
   }
-  if(!unchanged())return null;
-  const manualEntries=entries.filter(entry=>!String(entry.id||'').startsWith('auto-win-'));
-  const nextEntries=[...manualEntries,...automaticEntries];
-  localStorage.setItem(STORAGE_KEY,JSON.stringify(nextEntries));
-  entries=nextEntries;
+  if (!unchanged()) return null;
+  const retainedEntries = entries.filter(entry => winningEntryBatchId(entry) !== batchId
+    || !String(entry.id || '').startsWith('auto-win-') || !draws[entry.lottery]);
+  saveWinningState([...retainedEntries, ...automaticEntries], {
+    ...batchDraws, [batchId]: { ...batchDraws[batchId], ...Object.fromEntries(Object.entries(draws).filter(([, draw]) => draw)) }
+  }, draws);
   return automaticEntries.length;
 }
 
@@ -8351,6 +8427,11 @@ $('searchInput').oninput = render;
 $('betPreviewSearchInput').oninput = renderBetPreview;
 $('betSearchInput').oninput = render;
 $('onlyAnomalies').onchange = render;
+const winBatchFilter = $('winBatchFilter');
+if (winBatchFilter) winBatchFilter.onchange = event => {
+  winningBatchFilter = event.target.value;
+  render();
+};
 const batchFilter = $('batchFilter');
 if (batchFilter) batchFilter.onchange = event => {
   currentBetBatchFilter = event.target.value;
@@ -8358,6 +8439,8 @@ if (batchFilter) batchFilter.onchange = event => {
 };
 const entryBatchFilter = $('entryBatchFilter');
 if (entryBatchFilter) entryBatchFilter.onchange = event => {
+  assignLegacyWinsToBatches();
+  if (assignLegacyEntriesToActiveBatch()) saveBetEntries();
   activeBetBatchId = event.target.value;
   localStorage.setItem(ACTIVE_BET_BATCH_KEY, activeBetBatchId);
   currentBetBatchFilter = 'active';
@@ -8375,6 +8458,11 @@ $('betPreviewList').onclick = event => {
   const refundButton = event.target.closest('.preview-refund');
   if (!refundButton) return;
   if (!confirm(`确定退掉第${refundButton.dataset.record}条投注？`)) return;
+  const refunded = betEntries.find(entry => entry.id === refundButton.dataset.id);
+  if (!refunded) return;
+  saveWinningState(entries.filter(entry => sourceBetForWinningEntry(entry)?.id !== refunded.id));
+  assignLegacyWinsToBatches();
+  removeBatchWins(batch.id, { deleteBatch: true });
   betEntries = betEntries
     .filter(entry => entry.id !== refundButton.dataset.id)
     .map((entry, index) => ({ ...entry, record: index + 1 }));
@@ -8704,7 +8792,6 @@ if (deleteBetBatchButton) deleteBetBatchButton.onclick = () => {
   localStorage.setItem(ACTIVE_BET_BATCH_KEY, activeBetBatchId);
   saveBetBatches();
   saveBetEntries();
-  rebuildWinningEntries();
   render();
   toast(`已删除批次“${batch.label}”，并切换至${nextBatch.label}`);
 };
@@ -8724,6 +8811,7 @@ if ($('newBatchForm')) $('newBatchForm').onsubmit = event => {
     toast(`已将当前批次重命名为${name}`);
     return;
   }
+  assignLegacyWinsToBatches();
   const legacyChanged = assignLegacyEntriesToActiveBatch();
   if (legacyChanged) saveBetEntries();
   const nextBatch = createBetBatch(name);
@@ -8792,6 +8880,7 @@ $('betLedgerBody').onclick = e => {
   if (!btn) return;
   const entry = betEntries.find(item => item.id === btn.dataset.id);
   if (!entry || !confirm(`确定删除第${entry.record}条金额记录？\n金额：${money(Number(entry.amount) || 0)}\n删除后无法恢复。`)) return;
+  saveWinningState(entries.filter(win => sourceBetForWinningEntry(win)?.id !== entry.id));
   betEntries = betEntries.filter(x => x.id !== btn.dataset.id).map((x, i) => ({...x, record: i + 1}));
   saveBetEntries(); render();
 };
@@ -8828,10 +8917,10 @@ $('resetBetData').onclick = () => {
   const summary = batchSummary(batchId);
   if (!summary.count) { toast('当前批次没有投注记录'); return; }
   if (!confirm(`确定清空批次“${batch.label}”的${summary.count}条投注记录（合计${money(summary.total)}元）？\n只清空此批次，保留批次名称及其他批次。此操作不能撤销。`)) return;
+  removeBatchWins(batchId, { automaticOnly: true });
   betEntries = betEntries.filter(entry => entryBatchId(entry) !== batchId)
     .map((entry, index) => ({ ...entry, record: index + 1 }));
   saveBetEntries();
-  rebuildWinningEntries();
   render();
   toast(`已清空批次“${batch.label}”，其他批次已保留`);
 };
@@ -8845,14 +8934,17 @@ $('copyFormula').onclick = async () => {
   catch { toast('浏览器未允许复制'); }
 };
 $('exportData').onclick = () => {
-  const payload = JSON.stringify({ draws: { 福彩: $('welfareDraw').value, 体彩: $('sportsDraw').value }, entries }, null, 2);
+  const batchId = selectedWinningBatchId();
+  const payload = JSON.stringify({ batchId, batch: batchLabel(batchId), draws: batchDraws[batchId] || {},
+    entries: entries.filter(entry => winningEntryBatchId(entry) === batchId) }, null, 2);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([payload], {type:'application/json'}));
   a.download = `核奖记录-${new Date().toISOString().slice(0,10)}.json`; a.click(); URL.revokeObjectURL(a.href);
 };
 $('resetData').onclick = () => {
-  if (!confirm('确定清空全部中奖记录？此操作不能撤销。')) return;
-  entries = []; saveEntries(); render(); toast('中奖记录已清空');
+  const batchId = selectedWinningBatchId();
+  if (!confirm(`确定清空批次“${batchLabel(batchId)}”的中奖记录？此操作不能撤销。`)) return;
+  removeBatchWins(batchId); render(); toast('该批次中奖记录已清空');
 };
 $('applyDraws').onclick = async () => {
   const welfareDigits = $('welfareDraw').value.replace(/\D/g, '').slice(0, 3);
@@ -8867,13 +8959,14 @@ $('applyDraws').onclick = async () => {
   const button=$('applyDraws'),oldLabel=button.textContent;
   if(button.disabled)return;
   button.disabled=true;
+  const batchId = selectedWinningBatchId();
   let winningCount;
   try {
     winningCount=await rebuildWinningEntriesResponsive({福彩:$('welfareDraw').value,体彩:$('sportsDraw').value},(done,total)=>{button.textContent=`核奖中 ${done}/${total}`;});
   } catch(error) { console.error('核奖失败',error);toast('核奖未完成，原中奖记录已保留');return; }
   finally {button.disabled=false;button.textContent=oldLabel;}
-  if(winningCount==null){toast('投注记录或开奖号码已变化，请重新应用开奖');return;}
-  try {render();switchTab('ledger');toast(`核奖完成，命中${winningCount}项`);}
+  if(winningCount==null){toast('批次、投注记录或开奖号码已变化，请重新应用开奖');return;}
+  try {render(); switchTab('ledger'); toast(`${batchLabel(batchId)}核奖完成，命中${winningCount}项`);}
   catch(error){console.error('核奖结果显示失败',error);toast('核奖已完成，显示失败，请刷新页面');}
 };
 $('lottery').onchange = () => $('drawNumber').value = $('lottery').value === '福彩' ? $('welfareDraw').value : $('sportsDraw').value;
@@ -8892,4 +8985,4 @@ $('calcForm').onsubmit = e => {
 };
 $('clearCalc').onclick = () => { $('picks').value = ''; $('note').value = ''; $('calcResult').className = 'result-box empty'; $('calcResult').textContent = '等待计算'; };
 
-populatePlays(); renderOdds(); render();
+populatePlays(); loadSharedDrawInputs(); renderOdds(); render();
