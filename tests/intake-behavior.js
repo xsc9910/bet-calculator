@@ -99,7 +99,7 @@ try {
   assert.equal(app.entries().length, 7, '键入时只试算');
   let clearPreview;
   global.setTimeout = (callback, delay) => {
-    if (delay === 800) clearPreview = callback;
+    if (delay === 500) clearPreview = callback;
     else callback();
     return 0;
   };

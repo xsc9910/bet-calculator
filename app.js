@@ -1,3 +1,4 @@
+const ENTRY_CLEAR_DELAY_MS = 500;
 const STORAGE_KEY = 'lottery-checker-v1';
 const BET_STORAGE_KEY = 'lottery-bet-ledger-v1';
 const BET_BATCH_STORAGE_KEY = 'lottery-bet-batches-v1';
@@ -8470,7 +8471,7 @@ function runAutoBetCalculation({ record = false, allowMismatch = false } = {}) {
         updateRawNumberHighlights();
         $('actualNoteCountDisplay').textContent = calculateActualNoteCount(recordedText) ?? '--';
         lastAutoRecordedText = '';
-      }, 1000);
+      }, ENTRY_CLEAR_DELAY_MS);
     }
   }
 }
@@ -8743,7 +8744,7 @@ function previewMultiBets(record = false) {
   multiClearTimer = setTimeout(() => {
     const input = $('multiBetText');
     if (input.value.trim() === source) input.value = '';
-  }, 800);
+  }, ENTRY_CLEAR_DELAY_MS);
   if (!record || !recordSelectedMultiBets(true)) renderMultiBetPreview();
 }
 $('parseMultiBets').onclick = () => previewMultiBets();
