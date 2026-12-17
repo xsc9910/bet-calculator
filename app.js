@@ -44,6 +44,7 @@ const plays = {
   pos1: { name: '一码定位', base: 10, prize: 95 },
   pos2: { name: '二码定位', base: 10, prize: 950 },
   sum: { name: '和值', base: 10, prizes: {0:8000,1:3100,2:1580,3:940,4:610,5:420,6:320,7:250,8:200,9:160,10:140,11:130,12:120,13:115,14:115,15:120,16:130,17:140,18:160,19:200,20:250,21:320,22:420,23:610,24:940,25:1580,26:3100,27:8000} },
+  sumCategory: { name: '和值大小／单双', base: 100, prize: 190 },
   span: { name: '跨度', base: 10, prizes: {0:800,1:175,2:98,3:75,4:65,5:63,6:65,7:75,8:98,9:175} },
   circle6: { name: '转圈组六', prize: 1900, baseBySize: {3:12,4:48,5:120,6:240,7:420,8:672,9:1008,10:1440} },
   circle3: { name: '转圈组三', prize: 1900, baseBySize: {2:12,3:36,4:72,5:120,6:180,7:252,8:336,9:432,10:540} },
@@ -798,6 +799,9 @@ function calculate({ lottery, playKey, draw, pickText, stake, customBase, custom
     const actual = Math.max(...drawDigits.map(Number)) - Math.min(...drawDigits.map(Number));
     hits = items.filter(v => Number(v) === actual);
     prize = hits.length * scaled(play.prizes[actual]);
+  } else if (playKey === 'sumCategory') {
+    hits = items.map(item => item.replace(/^和值/, '')).filter(category => hitsSumCategory(draw, category));
+    prize = hits.length * scaled(play.prize);
   } else if (playKey === 'sum') {
     const actual = drawDigits.map(Number).reduce((total, value) => total + value, 0);
     hits = items.filter(v => Number(v) === actual);
@@ -1563,7 +1567,7 @@ function calculateDefaultGroup3ListMoney(text, claimed) {
     reasons: [`复式号码列表未写玩法，按约定默认组三：${selections.length}组（${selections.join('、')}）× 每组${stake}元${factor === 2 ? ' × 福彩体彩两边' : ''}`] };
 }
 
-function calculateBareMultiGroupMoneyBet(text, claimed, lotteryFactor) {
+function parseBareMultiGroupMoneyBet(text) {
   // 完整选码后的“组六20、组三10”是整项固定金额；只有明写“倍”才换算倍率。
   // 必须确认整段只含这组复式玩法，避免在混合原文中只算出部分投注。
   let remainder = text
@@ -1579,14 +1583,11 @@ function calculateBareMultiGroupMoneyBet(text, claimed, lotteryFactor) {
   if (combinedBareGroups) {
     const stake = Number(combinedBareGroups[1]);
     if (Number.isInteger(stake) && stake > 0) {
-      const amount = sets.length * stake * 2 * lotteryFactor;
-      return { amount: Number(amount.toFixed(2)), claimed, confident: true,
-        reasons: [`${sets.length}组完整复式选码（${sets.join('、')}）×（组三${stake}元 + 组六${stake}元）${lotteryFactor === 2 ? ' × 福彩体彩两边' : ''}；未写单位的共同额度按两种玩法各计`] };
+      return { selections: sets, rates: [{ label: '组三', stake }, { label: '组六', stake }], shared: true };
     }
   }
-  let perSet = 0;
   let hasBareMoney = false;
-  const details = [];
+  const rates = [];
   while (remainder) {
     remainder = remainder.replace(/^[\s、，,.。;；:：-]+/, '');
     if (!remainder) break;
@@ -1597,14 +1598,21 @@ function calculateBareMultiGroupMoneyBet(text, claimed, lotteryFactor) {
     if (!part[3] && (!Number.isInteger(value) || value <= 0)) return null;
     const stake = part[3] === '倍' ? value * 10 : value * (['毛', '角'].includes(part[3]) ? 0.1 : 1);
     hasBareMoney ||= !part[3];
-    perSet += stake;
-    details.push(`${part[1]}${stake}元`);
+    rates.push({ label: part[1], stake });
     remainder = remainder.slice(part[0].length);
   }
-  if (!hasBareMoney || !details.length) return null;
-  const amount = sets.length * perSet * lotteryFactor;
+  return hasBareMoney && rates.length ? { selections: sets, rates } : null;
+}
+
+function calculateBareMultiGroupMoneyBet(text, claimed, lotteryFactor) {
+  const parsed = parseBareMultiGroupMoneyBet(text);
+  if (!parsed) return null;
+  const { selections, rates, shared } = parsed;
+  const amount = selections.length * rates.reduce((sum, rate) => sum + rate.stake, 0) * lotteryFactor;
+  const details = rates.map(rate => `${rate.label}${rate.stake}元`).join(' + ');
+  const basis = shared ? '未写单位的共同额度按两种玩法各计' : '未写单位的组选额度按金额，不按倍数';
   return { amount: Number(amount.toFixed(2)), claimed, confident: true,
-    reasons: [`${sets.length}组完整复式选码（${sets.join('、')}）×（${details.join(' + ')}）${lotteryFactor === 2 ? ' × 福彩体彩两边' : ''}；未写单位的组选额度按金额，不按倍数`] };
+    reasons: [`${selections.length}组完整复式选码（${selections.join('、')}）×（${details}）${lotteryFactor === 2 ? ' × 福彩体彩两边' : ''}；${basis}`] };
 }
 
 function calculateRecordedGroupFixedMoney(text, claimed) {
@@ -2738,11 +2746,32 @@ function calculateBoughtPlayMultipliers(text, claimed, lotteryFactor) {
     reasons: [`${numbers.length}个号码 ×（${clauses.map(clause => `${clause.play}${clause.times}倍=${clause.times * 2}元`).join(' + ')}）${lotteryFactor === 2 ? ' × 福彩体彩两边' : ''}`] };
 }
 
+function parseSumCategoryBet(value) {
+  const normalized = normalizeChineseClaimedTotals(String(value));
+  const marker = /福彩体彩|福体|福彩|体彩|排列三|排三|3\s*[Dd]|[福褔体體排]/gi;
+  if ((normalized.match(marker) || []).length > 1) return null;
+  const body = normalized.replace(marker, ' ')
+    .replace(/(?:合计|总计|共计|一共|共|计)\s*[:：]?\s*\d+(?:\.\d+)?\s*(?:元|米|块)?\s*$/, '').trim();
+  const match = body.match(/^和值\s*([大小单双])\s*[,，:：]?\s*(?:打|记|买)?\s*([零〇一二两三四五六七八九十百]+|\d+(?:\.\d+)?)\s*(倍|元|米|块|毛|角)?$/);
+  if (!match) return null;
+  const [, category, valueText, unit] = match;
+  const stake = chineseAmount(valueText) * (unit === '倍' ? plays.sumCategory.base : /毛|角/.test(unit || '') ? 0.1 : 1);
+  return stake > 0 ? { category, stake } : null;
+}
+
+function hitsSumCategory(draw, category) {
+  const sum = [...draw].reduce((total, digit) => total + Number(digit), 0);
+  return category === (sum <= 13 ? '小' : '大') || category === (sum % 2 === 0 ? '双' : '单');
+}
+
 function calculateSumOrLeopardBet(text, claimed, lotteryFactor) {
   const isSum = /和值/.test(text);
   const isLeopardFullPack = /豹子全包/.test(text);
   const isLeopard = /豹子/.test(text);
   if (!isSum && !isLeopard) return null;
+  const categoryBet = parseSumCategoryBet(text);
+  if (categoryBet) return { amount: Number((categoryBet.stake * lotteryFactor).toFixed(2)), claimed, confident: true,
+    reasons: [`和值${categoryBet.category}按${money(categoryBet.stake)}元计`] };
   const sumCategory = text.match(/和值\s*([大小单双])\s*[，,]?\s*(\d+(?:\.\d+)?)(?![\d.]|\s*倍)/);
   if (sumCategory) return { amount: Number(sumCategory[2]) * lotteryFactor, claimed, confident: true,
     reasons: [`和值${sumCategory[1]}按明确金额${sumCategory[2]}元`] };
@@ -5588,7 +5617,7 @@ function parseCompactDanAndLeopard(value) {
   if(m){const stake=chineseAmount(m[3])*(m[4]==='倍'?10:/毛|角/.test(m[4]||'')?0.1:1);return {lottery:m[1],type:'dan',digits:[...m[2]],stake,claimed:m[5]==null?'':Number(m[5])};}
   m=text.match(new RegExp(`^\\s*${marker}\\s*豹子全包\\s*(各(?:打|记|买)?|打|记|买)?\\s*${rate}${end}`,'i'));
   if(!m)return null;
-  const stake=chineseAmount(m[3])*(m[4]==='倍'?20:/毛|角/.test(m[4]||'')?0.1:1)*(m[2]?.startsWith('各')&&m[4]!=='倍'?10:1);
+  const stake=chineseAmount(m[3])*(m[4]==='倍'?plays.leopardPack.base:/毛|角/.test(m[4]||'')?0.1:1)*(m[2]?.startsWith('各')&&m[4]!=='倍'?10:1);
   return {lottery:m[1],type:'leopard',stake,claimed:m[5]==null?'':Number(m[5])};
 }
 
@@ -6313,8 +6342,8 @@ function autoCalculateBet(text, allowCompound = true) {
   if(sharedFly)return {amount:Number((sharedFly.selections.length*sharedFly.stake*(sharedFly.lottery?lotteryTargets(sharedFly.lottery).length:1)).toFixed(2)),claimed:sharedFly.claimed,confident:Boolean(sharedFly.lottery),
     reasons:[`双飞${sharedFly.selections.join('、')}各${sharedFly.stake}元`],...(sharedFly.lottery?{}:{needs:['请补充福彩或体彩，再记录或核奖。']})};
   const danGroup3Pack=parseDanAndUnspecifiedGroup3(text);
-  if(danGroup3Pack){const category=danGroup3Pack.parts.some(part=>part.type.startsWith('和值'));return {amount:Number(danGroup3Pack.parts.reduce((sum,part)=>sum+part.amount,0).toFixed(2)),claimed:danGroup3Pack.claimed,confident:true,
-    reasons:[`逐项金额：${danGroup3Pack.parts.map(part=>`${part.lottery}${part.selection}${part.type}=${part.amount}元`).join('；')}`,...(category?['和值大小单双按原文金额计入；该玩法核奖规则尚未设置。']:[])]};}
+  if(danGroup3Pack)return {amount:Number(danGroup3Pack.parts.reduce((sum,part)=>sum+part.amount,0).toFixed(2)),claimed:danGroup3Pack.claimed,confident:true,
+    reasons:[`逐项金额：${danGroup3Pack.parts.map(part=>`${part.lottery}${part.selection}${part.type}=${part.amount}元`).join('；')}`]};
   const directDashMoney=parseDirectNumberDashMoney(text);
   if(directDashMoney)return {amount:Number((directDashMoney.stake*lotteryTargets(directDashMoney.lottery).length).toFixed(2)),claimed:directDashMoney.claimed,confident:true,
     reasons:[`${directDashMoney.lottery}${directDashMoney.number}直选${directDashMoney.stake}元`]};
@@ -7580,9 +7609,8 @@ function scanEntryForDraw(entry, lottery, draw) {
   }
   const danGroup3Pack=parseDanAndUnspecifiedGroup3(original);
   if(danGroup3Pack&&/^\d{3}$/.test(draw))return danGroup3Pack.parts.flatMap((part,index)=>{
-    if(part.type.startsWith('和值'))return [];
     if(!lotteryTargets(part.lottery).includes(lottery))return [];
-    const bet=part.type==='胆'?`${lottery}独胆${part.selection} ${part.stake}元`:`${lottery}组三全包${part.stake}元`;
+    const bet=part.type==='胆'?`${lottery}独胆${part.selection} ${part.stake}元`:`${lottery}${part.type}${part.stake}元`;
     return scanEntryForDraw({...entry,original:bet,amount:part.stake,lotteries:[lottery]},lottery,draw).map(win=>({...win,id:`${win.id}-dan-pack-${index}`}));
   });
   const directDashMoney=parseDirectNumberDashMoney(original);
@@ -7769,6 +7797,14 @@ function scanEntryForDraw(entry, lottery, draw) {
     }
     return wins;
   }
+  const categoryBet = parseSumCategoryBet(entry.original);
+  if (categoryBet) {
+    const play = plays.sumCategory;
+    if (hitsSumCategory(draw, categoryBet.category)) {
+      wins.push(makeWinningEntry(entry, lottery, play.name, `和值${categoryBet.category}`, categoryBet.stake, play.prize / play.base, wins.length));
+    }
+    return wins;
+  }
   const bareSum = parseBareSingleSumMoney(entry.original);
   if (bareSum) {
     if (drawDigits.reduce((total, digit) => total + Number(digit), 0) === bareSum.sum && plays.sum.prizes[bareSum.sum]) {
@@ -7783,12 +7819,22 @@ function scanEntryForDraw(entry, lottery, draw) {
     }
     return wins;
   }
-  const multiGroupStakes = parseStandaloneMultiGroupStakes(entry.original);
+  const multiGroupStakes = parseStandaloneMultiGroupStakes(entry.original)
+    || parseBareMultiGroupMoneyBet(normalizeBetAliases(entry.original));
   if (multiGroupStakes) {
     for (const selection of multiGroupStakes.selections) {
       const digits = [...new Set(selection)];
       for (const rate of multiGroupStakes.rates) {
         const group3 = rate.label === '组三';
+        const isSingle = selection.length === 3 && digits.length === (group3 ? 2 : 3);
+        if (isSingle) {
+          if ([...selection].sort().join('') === sortedDraw) {
+            const play = group3 ? plays.group3 : plays.group6;
+            wins.push(makeWinningEntry(entry, lottery, play.name, selection, rate.stake, play.prize / play.base, wins.length));
+          }
+          continue;
+        }
+        if (digits.length < (group3 ? 2 : 3)) continue;
         const play = group3 ? plays.group3Multi : plays.group6Multi;
         if (drawSet.size === (group3 ? 2 : 3) && drawDigits.every(digit => digits.includes(digit)) && play.prizeBySize[digits.length]) {
           wins.push(makeWinningEntry(entry, lottery, `${digits.length}码${rate.label}`, selection, rate.stake, play.prizeBySize[digits.length] / play.base, wins.length));
@@ -8388,13 +8434,14 @@ function runAutoBetCalculation({ record = false, allowMismatch = false } = {}) {
 }
 
 function renderOdds() {
+  const basePrize = key => `${plays[key].base} / ${plays[key].prize}`;
   const cards = [
-    ['福彩3D · 基础', [['直选','2 / 1900'],['组六','2 / 310'],['组三','2 / 620'],['豹子全包','10 / 800']]],
+    ['福彩3D · 基础', [['直选',basePrize('direct')],['组六',basePrize('group6')],['组三',basePrize('group3')],['豹子全包',basePrize('leopardPack')]]],
     ['福彩3D · 特殊玩法', [['独胆','10 / 35'],['双飞','10 / 170'],['对子','10 / 320'],['一码定位','10 / 95'],['二码定位','10 / 950']]],
     ['福彩3D · 组六复式', Object.entries(plays.group6Multi.prizeBySize).map(([n,p]) => [`${n === '10' ? '全包' : `${n}码`}`,`10 / ${p}`])],
     ['福彩3D · 组三复式', Object.entries(plays.group3Multi.prizeBySize).map(([n,p]) => [`${n === '10' ? '全包' : `${n}码`}`,`10 / ${p}`])],
     ['福彩3D · 直选复式', Object.entries(plays.directMulti.prizeBySize).map(([n,p]) => [`${n}码`,`10 / ${p}`])],
-    ['福彩3D · 和值', Object.entries(plays.sum.prizes).slice(0, 14).map(([n,p]) => [`${n} / ${27 - Number(n)}`,`10 / ${p}`])],
+    ['福彩3D · 和值', [...Object.entries(plays.sum.prizes).slice(0, 14).map(([n,p]) => [`${n} / ${27 - Number(n)}`,`${plays.sum.base} / ${p}`]), ['大小（0–13 小，14–27 大）',basePrize('sumCategory')], ['单双',basePrize('sumCategory')]]],
     ['体彩排列三 · 跨度', Object.entries(plays.span.prizes).map(([n,p]) => [`跨度${n}`,`10 / ${p}`])],
     ['体彩排列三 · 转圈组六', Object.entries(plays.circle6.baseBySize).map(([n,base]) => [`${n === '10' ? '全包' : `${n}码`}`,`${base} / 1900`])],
     ['体彩排列三 · 转圈组三', Object.entries(plays.circle3.baseBySize).map(([n,base]) => [`${n === '10' ? '全包' : `${n}码`}`,`${base} / 1900`])],

@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const assert = require('node:assert/strict');
 
 const element = () => ({ value: '', checked: false, options: [], style: {}, classList: { toggle() {}, add() {}, remove() {} }, replaceChildren() {}, append() {}, setAttribute() {} });
-const app = Function('localStorage', 'document', 'confirm', 'navigator', `${fs.readFileSync('app.js', 'utf8')}; return { autoCalculateBet, scanEntryForDraw, playStake, plays };`)(
+const app = Function('localStorage', 'document', 'confirm', 'navigator', `${fs.readFileSync('app.js', 'utf8')}; return { autoCalculateBet, scanEntryForDraw, calculate, playStake, plays };`)(
   { getItem() { return null; }, setItem() {} },
   { getElementById: element, querySelectorAll() { return []; }, createElement: element },
   () => false,
@@ -21,7 +21,7 @@ const cases = [
   ['组六', only('福123组选一倍', '福彩', '123'), app.plays.group6.prize],
   ['组三', only('福122组选一倍', '福彩', '122'), app.plays.group3.prize],
   ['4码组六', only('福1234组六一倍', '福彩', '123'), app.plays.group6Multi.prizeBySize[4]],
-  ['豹子全包', only('福豹子全包一倍', '福彩', '111'), app.plays.leopardPack.prize * 2],
+  ['豹子全包', only('福豹子全包一倍', '福彩', '111'), app.plays.leopardPack.prize],
   ['转圈组六', only('体123转圈一倍', '体彩', '123'), app.plays.circle6.prize],
   ['和值', only('福和值6一倍', '福彩', '123'), app.plays.sum.prizes[6]],
   ['跨度', only('体跨度4一倍', '体彩', '024'), app.plays.span.prizes[4]],
@@ -38,6 +38,41 @@ const cases = [
 for (const [name, win, prize] of cases) {
   assert.equal(win.prize, prize, `${name}: ${JSON.stringify(win)}`);
   assert.equal(Number((win.stake * win.odds).toFixed(2)), prize, `${name} odds mismatch`);
+}
+
+for (const [original, lottery, draw, stake, prize] of [
+  ['福123组六1', '福彩', '321', 1, 155],
+  ['123组六各1体', '体彩', '321', 1, 155],
+  ['福\n123\n组六1', '福彩', '321', 1, 155],
+  ['福123.456.组六各1', '福彩', '321', 1, 155],
+  ['福122组三1', '福彩', '212', 1, 310],
+  ['福123组六2', '福彩', '321', 2, 310],
+  ['福123组六0.5元', '福彩', '321', 0.5, 77.5],
+  ['福123组六1倍', '福彩', '321', 2, 310],
+  ['福1234组六1', '福彩', '321', 1, 38],
+  ['福123直选1元', '福彩', '123', 1, 950],
+  ['福12双飞1元', '福彩', '123', 1, 17]
+]) {
+  const wins = app.scanEntryForDraw(entry(original, stake), lottery, draw);
+  assert.deepEqual(wins.map(win => [win.stake, win.prize]), [[stake, prize]], original);
+}
+for (const [playKey, draw, expected] of [
+  ['direct', '123', 950], ['group6', '123', 155], ['group3', '122', 310]
+]) {
+  assert.equal(app.calculate({lottery:'福彩',playKey,draw,pickText:draw,stake:1}).prize, expected);
+}
+
+for (const [original, draw, stake, expected] of [
+  ['福和值小100元', '049', 100, 190],
+  ['福和值大50元', '059', 50, 95],
+  ['福和值双1元', '059', 1, 1.9],
+  ['福和值单10元', '049', 10, 19],
+  ['福和值小100元', '059', 100, 0],
+  ['福和值单10元', '059', 10, 0]
+]) {
+  assert.equal(app.autoCalculateBet(original).amount, stake, original);
+  const wins = app.scanEntryForDraw(entry(original, stake), '福彩', draw);
+  assert.deepEqual(wins.map(win => [win.stake, win.prize]), expected ? [[stake, expected]] : [], original);
 }
 
 assert.equal(app.playStake('体136 246各一组120米', 'group'), 2);
