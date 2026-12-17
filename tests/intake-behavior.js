@@ -22,9 +22,10 @@ const originalSetTimeout = global.setTimeout;
 global.setTimeout = callback => { callback(); return 0; };
 
 try {
+  let confirmRefund = false;
   const app = Function('localStorage', 'document', 'confirm', 'navigator',
     `${source}; return { entries: () => betEntries, preview: () => multiPreview };`
-  )(localStorageMock, documentMock, () => false, { clipboard: { writeText() {} } });
+  )(localStorageMock, documentMock, () => confirmRefund, { clipboard: { writeText() {} } });
 
   const text = '福123 456直组各一倍';
   get('autoMode').checked = false;
@@ -119,6 +120,14 @@ try {
   get('parseMultiBets').onclick();
   clearPreview();
   assert.equal(multiInput.value, '');
+  const beforeRefund = app.entries().slice();
+  const target = beforeRefund[1];
+  confirmRefund = true;
+  get('betPreviewList').onclick({ target: { closest: selector => selector === '.preview-refund' ? {dataset: {id: target.id, record: target.record}} : null } });
+  assert.equal(app.entries().length, beforeRefund.length - 1);
+  assert.ok(!app.entries().some(entry => entry.id === target.id));
+  assert.ok(app.entries().some(entry => entry.id === beforeRefund[0].id));
+  console.log('PASS 退单仅删除选中的投注');
   console.log('PASS 多条自动试算开关、右侧原文顺序、确认记录及手动试算');
 } finally {
   global.setTimeout = originalSetTimeout;

@@ -8551,8 +8551,6 @@ $('betPreviewList').onclick = event => {
   const refunded = betEntries.find(entry => entry.id === refundButton.dataset.id);
   if (!refunded) return;
   saveWinningState(entries.filter(entry => sourceBetForWinningEntry(entry)?.id !== refunded.id));
-  assignLegacyWinsToBatches();
-  removeBatchWins(batch.id, { deleteBatch: true });
   betEntries = betEntries
     .filter(entry => entry.id !== refundButton.dataset.id)
     .map((entry, index) => ({ ...entry, record: index + 1 }));
