@@ -22,4 +22,18 @@ assert.equal(scan(a,'体彩','062').length,0);
 assert.deepEqual(scan(b,'体彩','393').map(x=>x.stake),[20,20]);
 assert.equal(scan(b,'福彩','393').length,0);
 assert.equal(api.autoCalculateBet(a.replace('04*- 30米','04*- 未写')).confident,false);
-console.log('position 3d p3: 13 checks passed');
+const mixed = `三地大定位
+23*-50米，
+24*-50米，
+25*-50米
+2**-200米。`;
+for (const text of [mixed, mixed.replaceAll('*', '\\*'), mixed.replace('三地', '福彩3D')]) {
+  const result = api.autoCalculateBet(text);
+  assert.deepEqual([result.amount, result.confident], [350, true], JSON.stringify(result));
+  assert.deepEqual(scan(text, '福彩', '239').map(win => win.stake), [50, 200]);
+  assert.deepEqual(scan(text, '福彩', '269').map(win => win.stake), [200]);
+  assert.equal(scan(text, '福彩', '329').length, 0);
+  assert.equal(scan(text, '体彩', '239').length, 0);
+}
+assert.equal(api.autoCalculateBet(mixed.replace('2**-200米', '2**-')).confident, false);
+console.log('Position pricing and draw checks passed');
