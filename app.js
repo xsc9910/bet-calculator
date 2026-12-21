@@ -6272,9 +6272,38 @@ function normalizeBasicPlayColloquialisms(text) {
     .replace(/(?<=\d{3})\s*\*(?=\s*(?:\d{3}(?!\d)|[零〇一二两三四五六七八九十百\d]+\s*(?:直|单|组)))/g, ' ');
 }
 
+function parseTwoCodeSixSegments(source) {
+  let body=String(source||'').trim();
+  const total=body.match(/(?:合计|总计|共计|一共|共)\s*[:：]?\s*(\d+(?:\.\d+)?)\s*(?:元|米|块)?\s*$/);
+  const claimed=total?Number(total[1]):'';
+  if(total)body=body.slice(0,total.index).trim();
+  let lottery='福彩', rows=[], sawSix=false;
+  while(body.trim()) {
+    body=body.replace(/^[\s,，、;；.。]+/,'');
+    const marker=body.match(/^(福体|福彩体彩|福彩|福|体彩|体|排列三|排三|3\s*[Dd])\s*/i);
+    if(marker){lottery=marker[1];body=body.slice(marker[0].length);}
+    const rate='(?:各(?:打)?|打)?\\s*([零〇一二两三四五六七八九十百]+|\\d+(?:\\.\\d+)?)\\s*(倍|元|米|块|毛|角)?';
+    const pairs='(\\d{2}(?:[\\s、，,.。/!！-]+\\d{2}(?!\\d))*)';
+    const suffix=new RegExp('^'+pairs+'\\s*组六\\s*'+rate);
+    const prefix=new RegExp('^组六\\s*'+pairs+'\\s*'+rate);
+    const direct=new RegExp('^(\\d{3}(?:[\\s、，,.。/!！-]+\\d{3}(?!\\d))*)\\s*(?:直选|直|单)\\s*'+rate);
+    let m=body.match(suffix)||body.match(prefix), type='six';
+    if(!m){m=body.match(direct);type='direct';}
+    if(!m)return null;
+    const value=chineseAmount(m[2]), unit=m[3]||'', stake=value*(unit==='倍'?(type==='six'?10:2):/[毛角]/.test(unit)?0.1:type==='direct'&&!unit?2:1);
+    if(!Number.isFinite(stake)||stake<=0)return null;
+    const numbers=m[1].match(type==='six'?/\d{2}/g:/\d{3}/g);
+    rows.push({type,numbers,stake,lottery}); if(type==='six')sawSix=true;
+    body=body.slice(m[0].length);
+  }
+  return sawSix?{rows,claimed}:null;
+}
+
 function autoCalculateBet(text, allowCompound = true) {
   text = normalizeBasicPlayColloquialisms(text);
   text = String(text).replace(/\bP\s*3\b/gi, '排三');
+  const sixSegments=parseTwoCodeSixSegments(text);
+  if(sixSegments) return {amount:Number(sixSegments.rows.reduce((s,r)=>s+r.numbers.length*r.stake*lotteryTargets(r.lottery).length,0).toFixed(2)),claimed:sixSegments.claimed,confident:true,reasons:sixSegments.rows.map(r=>`${r.lottery}${r.numbers.join('、')}${r.type==='six'?'双飞（两码组六）':'直选'}各${r.stake}元`)};
   const priced = parsePricedListsAndRotors(text);
   if (priced) {
     if (priced.type === 'group') return {amount:Number(priced.rows.reduce((s,r)=>s+r.stake,0).toFixed(2)),claimed:priced.claimed,confident:true,reasons:priced.rows.map(r=>`${r.pool}组六${r.stake}元`)};
@@ -7387,6 +7416,15 @@ function parseStandaloneMultiGroupStakes(text) {
 
 function scanEntryForDraw(entry, lottery, draw) {
   entry = {...entry, original: normalizeBasicPlayColloquialisms(entry.original || '')};
+  const sixSegments=parseTwoCodeSixSegments(entry.original);
+  if(sixSegments && /^\d{3}$/.test(draw)) {
+    const wins=[];
+    for(const row of sixSegments.rows) if(lotteryTargets(row.lottery).includes(lottery)) for(const number of row.numbers) {
+      const match=row.type==='six'?[...number].every(d=>draw.includes(d)):number===draw;
+      if(match){const play=row.type==='six'?plays.doubleFly:plays.direct;wins.push(makeWinningEntry(entry,lottery,play.name,number,row.stake,play.prize/play.base,wins.length));}
+    }
+    return wins;
+  }
   const priced = parsePricedListsAndRotors(entry.original || '');
   if (priced && /^\d{3}$/.test(draw)) {
     const wins=[];

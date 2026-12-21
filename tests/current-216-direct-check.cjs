@@ -36,4 +36,13 @@ assert.ok(wins.some(x=>x.playName==='直选' && x.stake===6));
 assert.ok(wins.some(x=>x.playName==='组六单式' && x.stake===4));
 assert.equal(api.scanEntryForDraw({id:'t',original:colloquial,amount:40},'体彩','280').length,0);
 console.log('PASS colloquial direct group and winning scope');
+for (const [text,amount,stake] of [['福47组六10',10,10],['福47组六一倍',10,10],['福彩47组六10元',10,10],['福47-07-49组六各5米',15,5],['福47-07-49组六组三各5米共30',30,5],['体18组六20',20,20],['福组六47 07各10元',20,10],['福组六47一倍',10,10],['福彩组六47各10元',10,10],['福47、07、49组六各一倍',30,10],['福47组六10 07组六20',30,10],['福47组六10\n体18组六20',30,10],['福47组六10 123直选一倍',12,10]]) {
+ const r=api.autoCalculateBet(text);assert.equal(r.amount,amount,text);assert.equal(r.confident,true,text);
+ const lottery=text.startsWith('体')?'体彩':'福彩', draw=lottery==='体彩'?'318':'147';
+ const w=api.scanEntryForDraw({id:'t',original:text,amount:r.amount},lottery,draw);
+ assert.ok(w.some(x=>x.playName==='双飞'&&x.stake===stake),text);
+ assert.equal(api.scanEntryForDraw({id:'t',original:text,amount:r.amount},lottery,'555').length,0,text);
+}
+assert.equal(api.scanEntryForDraw({id:'t',original:'福47组六10 123直选一倍',amount:12},'福彩','123')[0].stake,2);
+console.log('PASS two-code group six amounts and double-fly winning');
 process.exit(0);
