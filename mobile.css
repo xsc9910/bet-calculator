@@ -42,9 +42,6 @@
   .parse-box { min-height: 0; margin-top: 14px; padding: 12px; }
   .bet-preview { height: auto; max-height: 440px; border-radius: 10px; }
   .bet-preview-list { max-height: 340px; }
-  .intake-layout:has(#multiEntryPanel:not(.hidden)) .bet-preview,
-  .intake-layout:has(#multiEntryPanel:not(.hidden)) .bet-preview-list,
-  #multiEntryPanel .multi-results { max-height: none; overflow: visible; }
   .actions { display: flex; flex-wrap: wrap; gap: 7px; }
   .actions button { flex: 1 1 auto; padding: 7px 10px; }
   #betLedger .filters, #ledger .filters { display: flex; flex-direction: column; align-items: stretch; gap: 9px; }
