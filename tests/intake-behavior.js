@@ -141,6 +141,13 @@ try {
   assert.equal(app.preview().length, 1);
   assert.equal(app.entries().at(-1).original, sharedPlay);
   assert.equal(app.entries().at(-1).amount, 24);
+  const sharedPlayWithTotal = '福\n502+532+562+592+512\n542+582+572+552+522\n一直一组福40';
+  multiInput.value = sharedPlayWithTotal;
+  multiInput.oninput({inputType: 'insertFromPaste'});
+  assert.equal(app.preview().length, 1);
+  assert.equal(app.entries().at(-1).original, sharedPlayWithTotal);
+  assert.equal(app.entries().at(-1).amount, 40);
+  assert.equal(app.preview()[0].result.claimed, 40);
   console.log('PASS 退单仅删除选中的投注');
   console.log('PASS 多条自动试算开关、右侧原文顺序、确认记录及手动试算');
 } finally {
