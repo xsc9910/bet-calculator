@@ -8393,6 +8393,7 @@ function updateBetCheck() {
 
 let lastAutoRecordedText = '';
 let rawInputVersion = 0;
+let lastAutoRecordedVersion = -1;
 let autoClearInputTimer;
 
 function appendCurrentBetRecord({ clearAfter = false, automatic = false } = {}) {
@@ -8403,7 +8404,10 @@ function appendCurrentBetRecord({ clearAfter = false, automatic = false } = {}) 
   betEntries.push({ id: `bet-custom-${Date.now()}-${betEntries.length}`, record: betEntries.length + 1, original,
     amount: Number(amount), noteCount: calculateActualNoteCount(original), claimed: $('claimedBetAmount').value === '' ? '' : Number($('claimedBetAmount').value),
     lotteries: lotteryTargets(original), batchId: activeBetBatchId, createdAt: new Date().toISOString() });
-  if (automatic) lastAutoRecordedText = original;
+  if (automatic) {
+    lastAutoRecordedText = original;
+    lastAutoRecordedVersion = rawInputVersion;
+  }
   saveBetEntries(); render();
   const savedRecord = betEntries.length;
   if (clearAfter) {
@@ -8908,6 +8912,15 @@ $('rawBetText').oninput = event => {
 $('rawBetText').onscroll = () => { const overlay = $('rawBetHighlights'); overlay.scrollTop = $('rawBetText').scrollTop; overlay.scrollLeft = $('rawBetText').scrollLeft; };
 $('rawBetText').onpaste = () => {
   if (currentEntryMode !== 'auto') return;
+  const input = $('rawBetText');
+  if (lastAutoRecordedText && rawInputVersion === lastAutoRecordedVersion
+    && input.value.trim() === lastAutoRecordedText) {
+    // The browser inserts the next paste after this handler returns.
+    clearTimeout(autoClearInputTimer);
+    rawInputVersion += 1;
+    input.value = '';
+    lastAutoRecordedText = '';
+  }
   pastePending = true;
   clearTimeout(autoCalcTimer);
   clearTimeout(pasteCalcTimer);
@@ -9038,6 +9051,7 @@ $('manualRecordBet').onclick = () => {
     manual: true
   });
   lastAutoRecordedText = original;
+  lastAutoRecordedVersion = -1;
   saveBetEntries();
   $('calculatedBetAmount').value = amount;
   $('claimedBetAmount').value = '';

@@ -148,6 +148,32 @@ try {
   assert.equal(app.entries().at(-1).original, sharedPlayWithTotal);
   assert.equal(app.entries().at(-1).amount, 40);
   assert.equal(app.preview()[0].result.claimed, 40);
+  get('autoEntryTab').onclick();
+  get('autoMode').checked = true;
+  const singleInput = get('rawBetText');
+  const pasteSingle = text => {
+    singleInput.onpaste();
+    singleInput.value += text;
+    singleInput.oninput({inputType: 'insertFromPaste'});
+    calculatePaste();
+  };
+  let calculatePaste;
+  global.setTimeout = (callback, delay) => {
+    if (delay === 120) calculatePaste = callback;
+    return 0;
+  };
+  get('clearBetInput').onclick();
+  pasteSingle('福111直1元');
+  assert.equal(singleInput.value, '福111直1元');
+  pasteSingle('福111直1元');
+  pasteSingle('体222直2元');
+  assert.deepEqual(app.entries().slice(-3).map(entry => entry.original),
+    ['福111直1元', '福111直1元', '体222直2元']);
+  pasteSingle('福333直3元合计9元');
+  const countBeforeMismatch = app.entries().length;
+  pasteSingle('\n备注');
+  assert.equal(singleInput.value, '福333直3元合计9元\n备注');
+  assert.equal(app.entries().length, countBeforeMismatch);
   console.log('PASS 退单仅删除选中的投注');
   console.log('PASS 多条自动试算开关、右侧原文顺序、确认记录及手动试算');
 } finally {
