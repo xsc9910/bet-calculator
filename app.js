@@ -6232,8 +6232,21 @@ function calculateItemizedWildcardPosition(text) {
   };
 }
 
+function parseListedDirectPriceFormula(text) {
+  const match = String(text || '').trim().match(/^((?:\d{3}[\s、，,.。/;；!！-]+)*\d{3})\s*(福彩|福|褔|体彩|体|排列三|排三|3\s*[Dd])\s*[-:：]?\s*(?:直选|直|单)\s*(\d+)\s*(?:注|组)?\s*[×xX*]\s*(\d+(?:\.\d+)?)\s*(?:元|米|块)?\s*[=＝]\s*(\d+(?:\.\d+)?)\s*(?:元|米|块)?\s*$/i);
+  if (!match) return null;
+  const numbers = match[1].match(/\d{3}/g) || [];
+  return {numbers, lottery: match[2], count: Number(match[3]), price: Number(match[4]), claimed: Number(match[5])};
+}
+
 function autoCalculateBet(text, allowCompound = true) {
   text = String(text).replace(/\bP\s*3\b/gi, '排三');
+  const directFormula = parseListedDirectPriceFormula(text);
+  if (directFormula) {
+    const {numbers, count, price, claimed} = directFormula;
+    if (numbers.length !== count) return {amount:'', claimed, confident:false, reasons:[`原文写${count}注，实际列出${numbers.length}注。`], needs:['请核对号码数量和公式中的注数。']};
+    return {amount:Number((numbers.length * price).toFixed(2)), claimed, confident:true, reasons:[`${numbers.length}注直选 × 每注${price}元`]};
+  }
   const fixedDans=parseTrailingFixedDans(text);
   if(fixedDans?.incomplete)return {amount:'',claimed:'',confident:false,reasons:['独胆号码或金额不完整。'],needs:['请核对每个独胆的金额。']};
   if(fixedDans)return {amount:Number((fixedDans.rows.reduce((s,p)=>s+p.stake,0)*lotteryTargets(fixedDans.lottery).length).toFixed(2)),claimed:'',confident:true,reasons:fixedDans.rows.map(p=>`${fixedDans.lottery}独胆${p.digit} ${p.stake}元`)};
@@ -7330,6 +7343,11 @@ function parseStandaloneMultiGroupStakes(text) {
 }
 
 function scanEntryForDraw(entry, lottery, draw) {
+  const directFormula = parseListedDirectPriceFormula(entry.original || '');
+  if (directFormula) {
+    if (directFormula.numbers.length !== directFormula.count || !lotteryTargets(directFormula.lottery).includes(lottery) || !/^\d{3}$/.test(draw)) return [];
+    return directFormula.numbers.filter(number => number === draw).map((number, index) => makeWinningEntry(entry, lottery, plays.direct.name, number, directFormula.price, plays.direct.prize / plays.direct.base, index));
+  }
   const fixedDans=parseTrailingFixedDans(entry.original||'');
   if(fixedDans&&/^\d{3}$/.test(draw)){if(fixedDans.incomplete||!lotteryTargets(fixedDans.lottery).includes(lottery))return [];const wins=[];for(const p of fixedDans.rows)if(draw.includes(p.digit))wins.push(makeWinningEntry(entry,lottery,plays.singleDigit.name,p.digit,p.stake,plays.singleDigit.prize/plays.singleDigit.base,wins.length));return wins;}
   const mixedRotors=parseMixedRotorRows(entry.original||'');
@@ -8334,6 +8352,8 @@ async function rebuildWinningEntriesResponsive(draws, onProgress = () => {}) {
 }
 
 function calculateActualNoteCount(text) {
+  const directFormula = parseListedDirectPriceFormula(text);
+  if (directFormula) return directFormula.numbers.length;
   const normalized = normalizeStatedArithmeticTotals(String(text || ''));
   const source = normalizedSingleBetNumberSource(normalized);
   const unsupported = /复式|复试|转圈|转子|胆拖|拖|定位|(?:百|十|个)\s*[:：]?\s*\d|独胆|胆|双飞|对子|跨度|粘边|全包|和值|[Xx]/.test(normalized)
