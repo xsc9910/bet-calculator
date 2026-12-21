@@ -24,9 +24,11 @@ global.setTimeout = callback => { callback(); return 0; };
 try {
   let confirmRefund = false;
   const app = Function('localStorage', 'document', 'confirm', 'navigator',
-    `${source}; return { entries: () => betEntries, preview: () => multiPreview };`
+    `${source}; return { entries: () => betEntries, preview: () => multiPreview, split: splitMultiBetMessages };`
   )(localStorageMock, documentMock, () => confirmRefund, { clipboard: { writeText() {} } });
 
+  assert.deepEqual(app.split('福111直1元\n体222直2元\n福333直3元').map(row=>row.body), ['福111直1元','体222直2元','福333直3元']);
+  assert.equal(app.split('福\n123\n直1元').length, 1);
   const text = '福123 456直组各一倍';
   get('autoMode').checked = false;
   get('rawBetText').value = text;

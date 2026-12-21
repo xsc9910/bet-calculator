@@ -8604,7 +8604,16 @@ function splitMultiBetMessages(source, lineMode = false) {
     }
     push();
   } else {
-    chunks = input.split(/\n\s*\n+/).map(body => ({sender: '', time: '', body: body.trim()}));
+    chunks = input.split(/\n[\t \u00a0\u3000]*\n+/).flatMap(block => {
+      const rows = block.trim().split('\n').map(row => row.trim()).filter(Boolean);
+      // Some mobile clipboards preserve line breaks but drop the blank lines.
+      // Split only when every row explicitly starts with its own lottery and is calculable.
+      const independent = rows.length > 1 && rows.every(row =>
+        /^(?:福彩体彩|福体|福彩|体彩|排列三|排三|[福褔体體排])/.test(row)
+        && /(?:元|米|块|毛|角|倍)/.test(row)
+        && autoCalculateBet(row).confident);
+      return (independent ? rows : [block.trim()]).map(body => ({sender: '', time: '', body}));
+    });
   }
   const joined = [];
   for (const chunk of chunks) {
