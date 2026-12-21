@@ -18,4 +18,14 @@ assert.equal(api.autoCalculateBet(variant).amount,4.5);
 assert.equal(api.scanEntryForDraw({id:'t',original:variant,amount:4.5},'福彩','123').length,2);
 assert.equal(api.autoCalculateBet(variant.replace('＝4.5','＝9')).claimed,9);
 console.log('PASS formula count, price, mismatch and winnings');
+for (const [text,expected,claimed] of [['老板福三组六\n035689组六10\n0369组六10',20,''],['体 910+978+911 直一倍 6\n19 组三直一倍 12',18,''],['801 810 720 702 612 621 531 513 225 522福直3\n044 422 008 440  611 125 215 129 912 127 712 812 128 221福直2\n019 016 013 103体直2\n共132',132,132]]) {
+ const r=api.autoCalculateBet(text); assert.deepEqual([r.amount,r.claimed,r.confident],[expected,claimed,true]);
+}
+const third='123 福直3\n123 456 体直2\n共14';
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:third,amount:14},'福彩','123').map(x=>x.stake),[6]);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:third,amount:14},'体彩','123').map(x=>x.stake),[4]);
+const rotor='体 910+978+911 直一倍 6\n19 组三直一倍 12';
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:rotor,amount:18},'体彩','119').map(x=>x.stake),[2]);
+assert.equal(api.autoCalculateBet(rotor.replace('一倍 12','一倍 13')).confident,false);
+console.log('PASS priced group, rotor and scoped direct lists');
 process.exit(0);

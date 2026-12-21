@@ -6239,8 +6239,43 @@ function parseListedDirectPriceFormula(text) {
   return {numbers, lottery: match[2], count: Number(match[3]), price: Number(match[4]), claimed: Number(match[5])};
 }
 
+function parsePricedListsAndRotors(text) {
+  const lines = String(text || '').trim().split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  if (lines.length < 2) return null;
+  const title = lines[0].match(/^(?:老板)?(福彩|福|体彩|体|排列三|排三|3D)(?:三)?组六$/i);
+  if (title) {
+    const rows = lines.slice(1).map(line => line.match(/^(\d{4,10})\s*组六\s*(\d+(?:\.\d+)?)(?:元|米|块)?$/));
+    if (rows.every(Boolean)) return {type:'group', claimed:'', rows: rows.map(m => ({lottery:title[1],pool:m[1],stake:Number(m[2])}))};
+  }
+  const scoped = [];
+  let claimed = '';
+  for (const line of lines) {
+    const total = line.match(/^(?:合计|总计|共计|共)\s*(\d+(?:\.\d+)?)(?:元|米|块)?$/);
+    if (total) { claimed = Number(total[1]); continue; }
+    const m = line.match(/^((?:\d{3}[\s、，,.。+＋/\-]+)*\d{3})\s*(福彩|福|体彩|体|排列三|排三|3D)\s*(?:直选|直|单)\s*(\d+(?:\.\d+)?)(倍|元|米|块)?$/i);
+    if (!m) { scoped.length = 0; break; }
+    scoped.push({numbers:m[1].match(/\d{3}/g),lottery:m[2],stake:Number(m[3]) * (m[4] && m[4] !== '倍' ? 1 : 2)});
+  }
+  if (scoped.length >= 2) return {type:'direct',claimed,rows:scoped};
+  const first = lines[0].match(/^(福彩|福|体彩|体|排列三|排三|3D)\s*((?:\d{3}[\s、，,.。+＋/\-]+)*\d{3})\s*(?:直选|直|单)\s*(\d+(?:\.\d+)?|一|二|两|三)倍\s*(\d+(?:\.\d+)?)?$/i);
+  if (first && lines.length === 2) {
+    const rotor = lines[1].match(/^(\d{2,3})\s*组三直\s*(\d+(?:\.\d+)?|一|二|两|三)倍\s*(\d+(?:\.\d+)?)?$/);
+    if (rotor && new Set(rotor[1]).size === 2) return {type:'directRotor',claimed:'',lottery:first[1],numbers:first[2].match(/\d{3}/g),stake:numericValue(first[3])*2,pool:rotor[1],rotorStake:numericValue(rotor[2])*2,subtotals:[first[4],rotor[3]]};
+  }
+  return null;
+}
+
 function autoCalculateBet(text, allowCompound = true) {
   text = String(text).replace(/\bP\s*3\b/gi, '排三');
+  const priced = parsePricedListsAndRotors(text);
+  if (priced) {
+    if (priced.type === 'group') return {amount:Number(priced.rows.reduce((s,r)=>s+r.stake,0).toFixed(2)),claimed:priced.claimed,confident:true,reasons:priced.rows.map(r=>`${r.pool}组六${r.stake}元`)};
+    if (priced.type === 'direct') return {amount:Number(priced.rows.reduce((s,r)=>s+r.numbers.length*r.stake,0).toFixed(2)),claimed:priced.claimed,confident:true,reasons:priced.rows.map(r=>`${r.lottery}${r.numbers.length}注直选×${r.stake}元`)};
+    const amounts=[priced.numbers.length*priced.stake,6*priced.rotorStake];
+    const mismatch=priced.subtotals.some((n,i)=>n!=null && Number(n)!==amounts[i]);
+    if (mismatch) return {amount:'',claimed:'',confident:false,reasons:['分段小计与号码及倍数不符。'],needs:['请核对每段小计。']};
+    return {amount:Number((amounts[0]+amounts[1]).toFixed(2)),claimed:'',confident:true,reasons:[`直选${amounts[0]}元，${priced.pool}组三全倒${amounts[1]}元`]};
+  }
   const directFormula = parseListedDirectPriceFormula(text);
   if (directFormula) {
     const {numbers, count, price, claimed} = directFormula;
@@ -7343,6 +7378,17 @@ function parseStandaloneMultiGroupStakes(text) {
 }
 
 function scanEntryForDraw(entry, lottery, draw) {
+  const priced = parsePricedListsAndRotors(entry.original || '');
+  if (priced && /^\d{3}$/.test(draw)) {
+    const wins=[];
+    if (priced.type==='direct') for(const row of priced.rows) if(lotteryTargets(row.lottery).includes(lottery)) for(const n of row.numbers) if(n===draw) wins.push(makeWinningEntry(entry,lottery,plays.direct.name,n,row.stake,plays.direct.prize/plays.direct.base,wins.length));
+    if (priced.type==='group') for(const row of priced.rows) {const digits=new Set(draw);const play=plays.group6Multi;if(lotteryTargets(row.lottery).includes(lottery)&&digits.size===3&&[...digits].every(d=>row.pool.includes(d))&&play.prizeBySize[row.pool.length]) wins.push(makeWinningEntry(entry,lottery,play.name,row.pool,row.stake,play.prizeBySize[row.pool.length]/play.base,wins.length));}
+    if (priced.type==='directRotor' && lotteryTargets(priced.lottery).includes(lottery) && priced.subtotals.every((n,i)=>n==null||Number(n)===[priced.numbers.length*priced.stake,6*priced.rotorStake][i])) {
+      for(const n of priced.numbers) if(n===draw) wins.push(makeWinningEntry(entry,lottery,plays.direct.name,n,priced.stake,plays.direct.prize/plays.direct.base,wins.length));
+      if(new Set(draw).size===2 && [...new Set(draw)].every(d=>priced.pool.includes(d))) wins.push(makeWinningEntry(entry,lottery,plays.direct.name,draw,priced.rotorStake,plays.direct.prize/plays.direct.base,wins.length));
+    }
+    return wins;
+  }
   const directFormula = parseListedDirectPriceFormula(entry.original || '');
   if (directFormula) {
     if (directFormula.numbers.length !== directFormula.count || !lotteryTargets(directFormula.lottery).includes(lottery) || !/^\d{3}$/.test(draw)) return [];
