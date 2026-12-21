@@ -6265,7 +6265,15 @@ function parsePricedListsAndRotors(text) {
   return null;
 }
 
+function normalizeBasicPlayColloquialisms(text) {
+  return String(text || '')
+    .replace(/([零〇一二两三四五六七八九十百\d]+)\s*值(?=\s*(?:俩|两|[零〇一二三四五六七八九十百\d]+)?\s*(?:组|选|倍|$))/g, '$1直')
+    .replace(/俩(?=\s*(?:组|直|单|倍))/g, '两')
+    .replace(/(?<=\d{3})\s*\*(?=\s*(?:\d{3}(?!\d)|[零〇一二两三四五六七八九十百\d]+\s*(?:直|单|组)))/g, ' ');
+}
+
 function autoCalculateBet(text, allowCompound = true) {
+  text = normalizeBasicPlayColloquialisms(text);
   text = String(text).replace(/\bP\s*3\b/gi, '排三');
   const priced = parsePricedListsAndRotors(text);
   if (priced) {
@@ -7378,6 +7386,7 @@ function parseStandaloneMultiGroupStakes(text) {
 }
 
 function scanEntryForDraw(entry, lottery, draw) {
+  entry = {...entry, original: normalizeBasicPlayColloquialisms(entry.original || '')};
   const priced = parsePricedListsAndRotors(entry.original || '');
   if (priced && /^\d{3}$/.test(draw)) {
     const wins=[];
