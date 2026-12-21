@@ -29,6 +29,12 @@ try {
 
   assert.deepEqual(app.split('福111直1元\n体222直2元\n福333直3元').map(row=>row.body), ['福111直1元','体222直2元','福333直3元']);
   assert.equal(app.split('福\n123\n直1元').length, 1);
+  const sharedPlay = '福\n122 344 345 345 678 567\n一直一组';
+  for (const lineMode of [false, true]) {
+    assert.deepEqual(app.split(sharedPlay, lineMode).map(row => row.body), [sharedPlay]);
+  }
+  assert.deepEqual(app.split(`福111直1元\n${sharedPlay}\n体222直2元`, true).map(row => row.body),
+    ['福111直1元', sharedPlay, '体222直2元']);
   const text = '福123 456直组各一倍';
   get('autoMode').checked = false;
   get('rawBetText').value = text;
@@ -129,6 +135,12 @@ try {
   assert.equal(app.entries().length, beforeRefund.length - 1);
   assert.ok(!app.entries().some(entry => entry.id === target.id));
   assert.ok(app.entries().some(entry => entry.id === beforeRefund[0].id));
+  get('multiLineMode').checked = true;
+  multiInput.value = sharedPlay;
+  multiInput.oninput({inputType:'insertFromPaste'});
+  assert.equal(app.preview().length, 1);
+  assert.equal(app.entries().at(-1).original, sharedPlay);
+  assert.equal(app.entries().at(-1).amount, 24);
   console.log('PASS 退单仅删除选中的投注');
   console.log('PASS 多条自动试算开关、右侧原文顺序、确认记录及手动试算');
 } finally {

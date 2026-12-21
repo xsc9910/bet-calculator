@@ -8590,7 +8590,11 @@ function isChatSenderLine(line) {
 function splitMultiBetMessages(source, lineMode = false) {
   const input = source.replace(/\r\n?/g, '\n').replace(/&#x20;|&nbsp;/gi, ' ').trim();
   if (!input) return [];
-  if (lineMode) return input.split('\n').map(body => body.trim()).filter(Boolean).map(body => ({sender: '', time: '', body}));
+  if (lineMode) {
+    // A standalone lottery header and shared play enclose one multiline entry.
+    const entries = input.match(/^[^\S\n]*(?:福彩体彩|福体|福彩|体彩|排列三|排三|3\s*D|三[地弟D]|[福褔体體])[ \t]*[:：]?[ \t]*\n(?:[ \t]*\d{3}(?:[ \t、，,.。/\-]+\d{3})*[ \t、，,.。/\-]*\n)+[ \t]*(?:一直一组|一单一组|一组一直|一组一单)[ \t，,。.;；]*$|^[^\n]+/gim) || [];
+    return entries.map(body => body.trim()).filter(Boolean).map(body => ({sender: '', time: '', body}));
+  }
   const lines = input.split('\n');
   const timed = lines.some(isChatTimeLine);
   let chunks = [];
