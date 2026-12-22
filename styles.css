@@ -295,6 +295,25 @@ td:nth-child(5) { width: 48px; }
 .parse-box.needs-attention { min-height: 178px; border: 2px solid #e24a43; background: #fff7f6; box-shadow: 0 0 0 3px rgba(226, 74, 67, .10); }
 .parse-box.needs-attention h3 { color: #9d201b; font-size: 17px; }
 .parse-state-success { color: #086c4e; font-weight: 700; }
+.parse-calculation-total {
+  margin: 8px 0;
+  padding: 8px 10px;
+  border-radius: 5px;
+  background: #dfefe7;
+  color: #124d3b;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.parse-calculation-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding: 5px 0;
+  border-bottom: 1px solid #dce5df;
+}
+.parse-calculation-row span { min-width: 0; overflow-wrap: anywhere; }
+.parse-calculation-amount { flex: none; color: #124d3b; white-space: nowrap; }
 .parse-state-warning { color: #b42318; font-weight: 800; }
 .parse-needs-heading { display: inline-block; margin-top: 10px; padding: 3px 9px; color: #fff; font-weight: 800; line-height: 1.35; border-radius: 3px; background: #c8342e; }
 .parse-needs-title { margin-top: 8px; color: #8a1c16; font-weight: 700; }

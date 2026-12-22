@@ -3261,6 +3261,7 @@ function calculateMultilineCompound(text, claimed) {
     amount: Number(amount.toFixed(2)),
     claimed: compoundClaimed,
     confident: true, parts,
+    calculationAmounts: parts.map(part => part.amount),
     reasons: parts.map((part, index) =>
       `第${index + 1}段：${part.reason}。小计 ${money(part.amount)} 元${part.discrepancy ? `（${part.discrepancy}）` : ''}`)
   };
@@ -6410,14 +6411,33 @@ function autoCalculateBet(text, allowCompound = true) {
   if(prefixGroupSlash)return {amount:Number((prefixGroupSlash.stake*lotteryTargets(prefixGroupSlash.lottery).length).toFixed(2)),claimed:prefixGroupSlash.claimed,confident:true,reasons:[`${prefixGroupSlash.pool}${prefixGroupSlash.play==='group6Multi'?'组六':'组三'}${prefixGroupSlash.stake}元`]};
   const scopedBasicGroupFly=parseScopedBasicGroupFly(text);
   if(scopedBasicGroupFly?.incomplete)return {amount:'',claimed:scopedBasicGroupFly.claimed,confident:false,reasons:['福彩体彩分段的号码、玩法或金额不完整。'],needs:['请核对每段直组、复式及双飞号码。']};
-  if(scopedBasicGroupFly){const sum=scopedBasicGroupFly.parts.reduce((s,p)=>s+(p.type==='basic'?p.numbers.length*4:p.type==='fly'?p.pairs.length*p.stake:p.stake)*lotteryTargets(p.lottery).length,0);return {amount:Number(sum.toFixed(2)),claimed:scopedBasicGroupFly.claimed,confident:true,reasons:scopedBasicGroupFly.parts.map(p=>`${p.lottery}${p.type==='basic'?`${p.numbers.length}个号码一直一组，共${p.numbers.length*4}元`:p.type==='fly'?`双飞${p.pairs.join('、')}各${p.stake}元`:`${p.pool}${p.type==='group6Multi'?'组六':'组三'}${p.stake}元`}`)};}
+  if (scopedBasicGroupFly) {
+    const { parts, claimed } = scopedBasicGroupFly;
+    const calculationAmounts = parts.map(part => {
+      const subtotal = part.type === 'basic' ? part.numbers.length * 4
+        : part.type === 'fly' ? part.pairs.length * part.stake : part.stake;
+      return Number((subtotal * lotteryTargets(part.lottery).length).toFixed(2));
+    });
+    const reasons = parts.map(part => {
+      if (part.type === 'basic') return `${part.lottery} ${part.numbers.length}个号码 ×（直2元 + 组2元）`;
+      if (part.type === 'fly') {
+        const play = part.pairs.every(pick => pick.length === 2) ? '双飞' : '飞';
+        return `${part.lottery} ${play}${part.pairs.join('、')}，${part.pairs.length}项 × ${money(part.stake)}元`;
+      }
+      return `${part.lottery} ${part.pool} ${plays[part.type].name}，1组 × ${money(part.stake)}元`;
+    });
+    const amount = Number(calculationAmounts.reduce((sum, value) => sum + value, 0).toFixed(2));
+    return { amount, claimed, confident: true, reasons, calculationAmounts };
+  }
   const repeatedBasic=parseRepeatedBasicBlocks(text);
   if(repeatedBasic?.incomplete)return {amount:'',claimed:repeatedBasic.claimed,confident:false,reasons:['跨行号码、玩法或金额不完整。'],needs:['请核对每段彩票、号码和直组金额。']};
   if (repeatedBasic) {
     const { parts, claimed, reportedAddends } = repeatedBasic;
+    const calculationAmounts = [];
     let amount = 0;
     const reasons = parts.map((part, index) => {
       const subtotal = Number((part.numbers.length * (part.direct + part.group) * lotteryTargets(part.lottery).length).toFixed(2));
+      calculationAmounts.push(subtotal);
       amount += subtotal;
       const difference = part.subtotal === null ? 0 : Number((part.subtotal - subtotal).toFixed(2));
       const comparison = part.subtotal === null ? '' : `，原报小计${money(part.subtotal)}元`;
@@ -6436,7 +6456,7 @@ function autoCalculateBet(text, allowCompound = true) {
       if (unmatchedAddends.length) reasons.push(`总算式与各组原报小计不符，多列了 ${listAmounts(unmatchedAddends)}`);
       if (unmatchedSubtotals.length) reasons.push(`总算式与各组原报小计不符，少列了 ${listAmounts(unmatchedSubtotals)}`);
     }
-    return { amount: Number(amount.toFixed(2)), claimed, confident: true, reasons };
+    return { amount: Number(amount.toFixed(2)), claimed, confident: true, reasons, calculationAmounts };
   }
   const compactDanLeopard=parseCompactDanAndLeopard(text);
   if(compactDanLeopard){const count=compactDanLeopard.type==='dan'?compactDanLeopard.digits.length:1;
@@ -6610,6 +6630,7 @@ function autoCalculateBet(text, allowCompound = true) {
   if (lotterySections) return {
     amount: Number(lotterySections.reduce((sum, section) => sum + Number(section.amount), 0).toFixed(2)),
     claimed: extractClaimedAmount(normalizeChineseClaimedTotals(text)), confident: true,
+    calculationAmounts: lotterySections.map(section => section.amount),
     reasons: lotterySections.map((section, index) =>
       `第${index + 1}段 ${lotteryTargets(section.lottery).join(" + ")}：${section.reasons.join("；")}。小计 ${money(section.amount)} 元`)
   };
@@ -8606,15 +8627,36 @@ function renderBetParseDetails(result, detectedLotteries, recordMessage = '') {
   };
   add(result.confident ? '已完成试算' : '无法自动计算，见下方具体原因', result.confident ? 'parse-state-success' : 'parse-state-warning');
   add(`识别彩票：${detectedLotteries.length > 1 ? '福彩 + 体彩' : detectedLotteries[0]}`);
+  const amounts = result.calculationAmounts || (result.confident && result.amount !== '' && result.reasons.length === 1
+    ? [result.amount] : []);
   if (result.confident && result.amount !== '') {
     const hasClaim = result.claimed !== '' && result.claimed != null;
     const difference = hasClaim ? Number((result.claimed - result.amount).toFixed(2)) : 0;
     add(`计算合计 ${money(result.amount)} 元${hasClaim ? `，原报 ${money(result.claimed)} 元` : ''}`);
+    if (amounts.length > 1) {
+      add(`${amounts.map(money).join(' + ')} = ${money(result.amount)} 元`, 'parse-calculation-total');
+    }
     if (difference) {
       add(`金额不一致，原报${difference > 0 ? '多' : '少'} ${money(Math.abs(difference))} 元`, 'parse-need');
     }
   }
-  result.reasons.forEach(reason => add(reason, /不符|不一致/.test(reason) ? 'parse-state-warning' : ''));
+  result.reasons.forEach((reason, index) => {
+    const warning = /不符|不一致/.test(reason);
+    if (amounts[index] === undefined) {
+      add(reason, warning ? 'parse-state-warning' : '');
+      return;
+    }
+    const row = document.createElement('div');
+    row.className = 'parse-calculation-row';
+    const explanation = document.createElement('span');
+    explanation.textContent = reason;
+    if (warning) explanation.className = 'parse-state-warning';
+    const subtotal = document.createElement('strong');
+    subtotal.className = 'parse-calculation-amount';
+    subtotal.textContent = `${money(amounts[index])} 元`;
+    row.append(explanation, subtotal);
+    details.append(row);
+  });
   if (!result.confident) {
     add('需要核对', 'parse-needs-heading');
     (result.needs || ['请补充完整投注写法和计算金额。']).forEach(need => add(need, 'parse-need'));
