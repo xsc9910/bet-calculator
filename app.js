@@ -6281,6 +6281,8 @@ function normalizeBasicPlayColloquialisms(text) {
     .replace(/((?:直选|直|单)[ \t]*)(\d+(?:\.\d+)?)[ \t]*((?:组选|组)[ \t]*)(\d+(?:\.\d+)?)(?=[ \t]*(?:\r?$|合计|总计|共计|一共|共))/gm,
       (match, direct, directRate, group, groupRate) => directRate.includes('.') || groupRate.includes('.')
         ? `${direct}${directRate}${directRate.includes('.') ? '元' : '倍'} ${group}${groupRate}${groupRate.includes('.') ? '元' : '倍'}` : match)
+    .replace(/((?:和值|跨度)\s*\d{1,2}[ \t]+|(?:组三\s*组六|组六\s*组三)[ \t]*(?:各[ \t]*)?)(0?\.\d+)(?=[ \t]*(?:\r?$|合计|总计|共计|一共|共))/gm, '$1$2元')
+    .replace(/^[ \t]*((?:(?:福彩体彩|福体|福彩|体彩|排列三|排三|[福褔体體排])[ \t]*)?\d{3}(?:[ \t、，,./-]+\d{3})*[ \t]*(?:各[ \t]*|[ \t]+)0?\.\d+)(?=[ \t]*(?:\r?$|合计|总计|共计|一共|共))/gm, '$1元')
     .replace(/俩(?=\s*(?:组|直|单|倍))/g, '两')
     .replace(/(?<=\d{3})\s*\*(?=\s*(?:\d{3}(?!\d)|[零〇一二两三四五六七八九十百\d]+\s*(?:直|单|组)))/g, ' ');
 }
