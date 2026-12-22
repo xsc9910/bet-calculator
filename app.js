@@ -6388,7 +6388,7 @@ function autoCalculateBet(text, allowCompound = true) {
   if(trailingLotteryTotal)return {amount:trailingLotteryTotal.numbers.length*4*lotteryTargets(trailingLotteryTotal.lottery).length,claimed:trailingLotteryTotal.claimed,confident:true,reasons:[`${trailingLotteryTotal.lottery}${trailingLotteryTotal.numbers.length}个号码各一直一组，每个4元`]};
   if (!/(?:福彩体彩|福体|福彩|体彩|排列三|排三|3\s*[Dd]|三\s*[DdBb]|三[弟地]|[福褔体體排])/i.test(String(text))) {
     const result=autoCalculateBet(`福 ${text}`,allowCompound);
-    return {...result,reasons:['未注明彩种，按默认福彩计算。',...(result.reasons||[])]};
+    return { ...result, notices: ['未注明彩种，按默认福彩计算。', ...(result.notices || [])] };
   }
   const sharedImplicit=parseSharedRatesAndImplicitGroup(text);
   if(sharedImplicit?.incomplete)return {amount:'',claimed:sharedImplicit.claimed,confident:false,reasons:['号码或复式金额未能完整识别。'],needs:['请核对每行号码和玩法。']};
@@ -8640,6 +8640,7 @@ function renderBetParseDetails(result, detectedLotteries, recordMessage = '') {
       add(`金额不一致，原报${difference > 0 ? '多' : '少'} ${money(Math.abs(difference))} 元`, 'parse-need');
     }
   }
+  (result.notices || []).forEach(notice => add(notice));
   result.reasons.forEach((reason, index) => {
     const warning = /不符|不一致/.test(reason);
     if (amounts[index] === undefined) {
