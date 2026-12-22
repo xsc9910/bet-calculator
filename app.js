@@ -6275,6 +6275,12 @@ function normalizeBasicPlayColloquialisms(text) {
     .replace(/([零〇一二两三四五六七八九十百\d]+[ \t]*(?:直选|直|单)[ \t]*[零〇一二两三四五六七八九十百\d]+[ \t]*)徂/g, '$1组')
     .replace(/((?<!\d)[1一][ \t]*(?:直|单)[ \t]*[1一][ \t]*组)[ \t]*(?:\r?\n[ \t]*)?(\d+(?:\.\d+)?[ \t]*(?:元|米|块)?)(?:[ \t]*[.。；;，,])?(?=[ \t]*\r?$)/gm, '$1 合计$2')
     .replace(/((?:直选|直)[ \t]*2)(?=[ \t]*(?:[。,.，;；][ \t]*)?(?:\r?$|(?:合计|总计|共计|一共|共)[ \t]*[:：]?[ \t]*\d))/gm, '$1倍')
+    .replace(/((?:直选|直组|单组|组选|直|单|组)[ \t]*)\.(?=\d)/g, (_, play) => `${play}0.`)
+    .replace(/((?:直选|直组|单组|组选|直|单|组)[ \t]*)[零〇]点([零〇一二两三四五六七八九]+)/g,
+      (_, play, digits) => `${play}0.${[...digits].map(chineseAmount).join('')}`)
+    .replace(/((?:直选|直|单)[ \t]*)(\d+(?:\.\d+)?)[ \t]*((?:组选|组)[ \t]*)(\d+(?:\.\d+)?)(?=[ \t]*(?:\r?$|合计|总计|共计|一共|共))/gm,
+      (match, direct, directRate, group, groupRate) => directRate.includes('.') || groupRate.includes('.')
+        ? `${direct}${directRate}${directRate.includes('.') ? '元' : '倍'} ${group}${groupRate}${groupRate.includes('.') ? '元' : '倍'}` : match)
     .replace(/俩(?=\s*(?:组|直|单|倍))/g, '两')
     .replace(/(?<=\d{3})\s*\*(?=\s*(?:\d{3}(?!\d)|[零〇一二两三四五六七八九十百\d]+\s*(?:直|单|组)))/g, ' ');
 }
