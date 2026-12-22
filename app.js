@@ -941,9 +941,13 @@ function normalizeDotDelimitedMultiplier(text) {
   return text.replace(/(?<!\d)(\d{3})[.。](\d{1,2})\s*倍(?=\s*(?:直组|单组|组直|直|单|组))/g, '$1 $2倍');
 }
 
+function normalizeWelfare3DMarker(text) {
+  return String(text || '').replace(/(?:福彩[ \t]*)?(?<![A-Za-z])(?:3|３|三)[ \t]*[DdＤｄ](?![A-Za-z])/g, '福彩');
+}
+
 function normalizedSingleBetNumberSource(text) {
   // Metadata is never a pick; preserve longer selections without splitting them.
-  const withoutTotals = normalizeStatedArithmeticTotals(normalizeDotDelimitedMultiplier(text))
+  const withoutTotals = normalizeStatedArithmeticTotals(normalizeDotDelimitedMultiplier(normalizeWelfare3DMarker(text)))
     .replace(/(福彩|[福褔]|体彩|[体體])\s*家\s*\d+(?=\s*(?:直选|直|组选|组|单))/g, '$1 ')
     .replace(/(?:合计|总计|共计|一共|共|计)\s*[：:]?\s*\d+(?:\.\d+)?\s*(?:毛|角|元|米|块|注)?/g, ' ')
     // “注15”是注数说明，先移除它，避免上一行末尾号码被误当成“239注”。
@@ -6266,7 +6270,7 @@ function parsePricedListsAndRotors(text) {
 }
 
 function normalizeBasicPlayColloquialisms(text) {
-  return String(text || '')
+  return normalizeWelfare3DMarker(text)
     .replace(/([零〇一二两三四五六七八九十百\d]+)\s*值(?=\s*(?:俩|两|[零〇一二三四五六七八九十百\d]+)?\s*(?:组|选|倍|$))/g, '$1直')
     .replace(/([零〇一二两三四五六七八九十百\d]+[ \t]*(?:直选|直|单)[ \t]*[零〇一二两三四五六七八九十百\d]+[ \t]*)徂/g, '$1组')
     .replace(/俩(?=\s*(?:组|直|单|倍))/g, '两')
@@ -7222,7 +7226,7 @@ function positionStake(text, bet, base, entry) {
 }
 
 function lotteryTargets(text) {
-  text = normalizeBetAliases(normalizeAuditNotation(text));
+  text = normalizeBetAliases(normalizeAuditNotation(normalizeWelfare3DMarker(text)));
   const welfare = /福彩|[福褔]|3\s*[Dd]|三\s*[DdBb]|三[弟地]/i.test(text);
   const sports = /体彩|[体體]|排列三|排三|排家|(?:^|[\s,，.。:：;；])排(?=$|[\s,，.。:：;；\d]|直|组|单)/.test(text);
   const targets = [];
