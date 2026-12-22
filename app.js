@@ -947,7 +947,7 @@ function normalizeWelfare3DMarker(text) {
 
 function normalizedSingleBetNumberSource(text) {
   // Metadata is never a pick; preserve longer selections without splitting them.
-  const withoutTotals = normalizeStatedArithmeticTotals(normalizeDotDelimitedMultiplier(normalizeWelfare3DMarker(text)))
+  const withoutTotals = normalizeStatedArithmeticTotals(normalizeDotDelimitedMultiplier(normalizeBasicMultipliers(normalizeWelfare3DMarker(text))))
     .replace(/(福彩|[福褔]|体彩|[体體])\s*家\s*\d+(?=\s*(?:直选|直|组选|组|单))/g, '$1 ')
     .replace(/(?:合计|总计|共计|一共|共|计)\s*[：:]?\s*\d+(?:\.\d+)?\s*(?:毛|角|元|米|块|注)?/g, ' ')
     // “注15”是注数说明，先移除它，避免上一行末尾号码被误当成“239注”。
@@ -6283,12 +6283,16 @@ function parsePricedListsAndRotors(text) {
   return null;
 }
 
+function normalizeBasicMultipliers(text) {
+  return text.replace(/((?:(?<!\d)\d{3}(?!\d)[ \t]*(?:(?:福彩|体彩|排列三|排三|[福褔体體排])[ \t]*[:：]?[ \t]*)?|^[ \t]*)(?:直选|组选|直组|单组|直|单|组(?![三六]))[ \t]*(?:(?:各打|各|打)[ \t]*)?)(\d+|[零〇一二两三四五六七八九十百]+)(?:[ \t]*倍)?(?=[ \t]*(?:[。,.，;；][ \t]*)?(?:\r?$|(?:合计|总计|共计|一共|共)[ \t]*[:：]?[ \t]*\d))/gm,
+    (_, play, count) => `${play}${chineseAmount(count)}倍`);
+}
+
 function normalizeBasicPlayColloquialisms(text) {
-  return normalizeWelfare3DMarker(text)
+  return normalizeBasicMultipliers(normalizeWelfare3DMarker(text)
     .replace(/([零〇一二两三四五六七八九十百\d]+)\s*值(?=\s*(?:俩|两|[零〇一二三四五六七八九十百\d]+)?\s*(?:组|选|倍|$))/g, '$1直')
     .replace(/([零〇一二两三四五六七八九十百\d]+[ \t]*(?:直选|直|单)[ \t]*[零〇一二两三四五六七八九十百\d]+[ \t]*)徂/g, '$1组')
     .replace(/((?<!\d)[1一][ \t]*(?:直|单)[ \t]*[1一][ \t]*组)[ \t]*(?:\r?\n[ \t]*)?(\d+(?:\.\d+)?[ \t]*(?:元|米|块)?)(?:[ \t]*[.。；;，,])?(?=[ \t]*\r?$)/gm, '$1 合计$2')
-    .replace(/((?:直选|直)[ \t]*2)(?=[ \t]*(?:[。,.，;；][ \t]*)?(?:\r?$|(?:合计|总计|共计|一共|共)[ \t]*[:：]?[ \t]*\d))/gm, '$1倍')
     .replace(/((?:直选|直组|单组|组选|直|单|组)[ \t]*)\.(?=\d)/g, (_, play) => `${play}0.`)
     .replace(/((?:直选|直组|单组|组选|直|单|组)[ \t]*)[零〇]点([零〇一二两三四五六七八九]+)/g,
       (_, play, digits) => `${play}0.${[...digits].map(chineseAmount).join('')}`)
@@ -6298,7 +6302,7 @@ function normalizeBasicPlayColloquialisms(text) {
     .replace(/((?:和值|跨度)\s*\d{1,2}[ \t]+|(?:组三\s*组六|组六\s*组三)[ \t]*(?:各[ \t]*)?)(0?\.\d+)(?=[ \t]*(?:\r?$|合计|总计|共计|一共|共))/gm, '$1$2元')
     .replace(/^[ \t]*((?:(?:福彩体彩|福体|福彩|体彩|排列三|排三|[福褔体體排])[ \t]*)?\d{3}(?:[ \t、，,./-]+\d{3})*[ \t]*(?:各[ \t]*|[ \t]+)0?\.\d+)(?=[ \t]*(?:\r?$|合计|总计|共计|一共|共))/gm, '$1元')
     .replace(/俩(?=\s*(?:组|直|单|倍))/g, '两')
-    .replace(/(?<=\d{3})\s*\*(?=\s*(?:\d{3}(?!\d)|[零〇一二两三四五六七八九十百\d]+\s*(?:直|单|组)))/g, ' ');
+    .replace(/(?<=\d{3})\s*\*(?=\s*(?:\d{3}(?!\d)|[零〇一二两三四五六七八九十百\d]+\s*(?:直|单|组)))/g, ' '));
 }
 
 function parseTwoCodeSixSegments(source) {
