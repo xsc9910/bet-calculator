@@ -6341,6 +6341,18 @@ function autoCalculateBet(text, allowCompound = true) {
   const originalText = text;
   text = normalizeBasicPlayColloquialisms(text);
   text = String(text).replace(/\bP\s*3\b/gi, '排三');
+  const wildcardPosition = parseWildcardPositionPicks(text);
+  if (wildcardPosition) {
+    const { codes, stake } = wildcardPosition;
+    const factor = lotteryTargets(text).length;
+    return {
+      amount: Number((codes.length * stake * factor).toFixed(2)),
+      claimed: extractClaimedAmount(text),
+      confident: true,
+      calculationAmounts: codes.map(() => Number((stake * factor).toFixed(2))),
+      reasons: codes.map(code => `${code.replaceAll('X', '*')} ${code.split('X').length === 2 ? '两码定位' : '一码定位'}，每项${money(stake)}元${factor === 2 ? '，福彩体彩各算一次' : ''}`)
+    };
+  }
   const sixSegments=parseTwoCodeSixSegments(text);
   if(sixSegments) return {amount:Number(sixSegments.rows.reduce((s,r)=>s+r.numbers.length*r.stake*lotteryTargets(r.lottery).length,0).toFixed(2)),claimed:sixSegments.claimed,confident:true,reasons:sixSegments.rows.map(r=>`${r.lottery}${r.numbers.join('、')}${r.type==='six'?'双飞（两码组六）':'直选'}各${r.stake}元`)};
   const priced = parsePricedListsAndRotors(text);
@@ -7459,15 +7471,16 @@ function makeWinningEntry(entry, lottery, playName, hit, stake, odds, index) {
 }
 
 function parseWildcardPositionPicks(text) {
-  const normalized = normalizeChineseClaimedTotals(String(text)).replace(/\\?\*/g, 'X');
+  const normalized = normalizeChineseClaimedTotals(String(text)).replace(/\\?\*/g, 'X').replace(/[。.,，；;]+\s*$/, '');
   const markers = normalized.match(/福彩体彩|福体|福彩|体彩|排列三|排三|3\s*[Dd]|[福褔体體排]/gi) || [];
   if (markers.length > 1) return null;
   let body = normalized.replace(/(?:合计|总计|共计|一共|共|计)\s*[:：]?\s*\d+(?:\.\d+)?\s*(?:元|米|块)?\s*$/, '')
     .replace(/福彩体彩|福体|福彩|体彩|排列三|排三|3\s*[Dd]|[福褔体體排]/gi, ' ')
+    .replace(/^\s*[:：]/, '')
     .replace(/(?:两码定位|二码定位|2码定位|一码定位|[二两2一1]定(?:码)?|定位)/g, ' ')
     .trim();
-  const rate = body.match(/(?:各打|各|打|记|买)?\s*([零〇一二两三四五六七八九十百]+|\d+(?:\.\d+)?)\s*(倍|毛|角|元|米|块)\s*$/);
-  if (!rate) return null;
+  const rate = body.match(/(?:各打|各|打|记|买)?\s*([零〇一二两三四五六七八九十百]+|\d+(?:\.\d+)?)\s*(倍|毛|角|元|米|块)?\s*$/);
+  if (!rate || (!rate[2] && !rate[1].includes('.'))) return null;
   body = body.slice(0, rate.index).trim();
   if (!/^[0-9Xx]{3}(?:[\s、，,.。/\-]+[0-9Xx]{3})*[\s、，,.。/\-]*$/.test(body)) return null;
   const codes = body.match(/[0-9Xx]{3}/g).map(code => code.toUpperCase());
