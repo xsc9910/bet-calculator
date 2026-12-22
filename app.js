@@ -5677,15 +5677,20 @@ function parseSharedDanRateAndDigits(value) {
 
 function parseEachBareTwoCodeFly(value) {
   const text=normalizeAuditNotation(String(value));
-  const marker='(福彩体彩|福体|福彩|体彩|排列三|排三|3\\s*[Dd]|[福褔体體排])';
+  const marker='(福彩体彩|福体|福彩|体彩|排列三|排三|3\\s*[Dd]|[福褔体體排])?';
   const codes='(\\d{2}(?:[\\s\\p{P}\\p{S}]+\\d{2})*)';
   const price='([零〇一二两三四五六七八九十百]+|\\d+(?:\\.\\d+)?)\\s*(倍|元|米|块|毛|角)?';
   const end='(?:\\s*[,，]?\\s*(?:合计|总计|共计|一共|共)\\s*(\\d+(?:\\.\\d+)?)\\s*(?:元|米|块)?)?\\s*$';
-  const m=text.match(new RegExp(`^\\s*${marker}\\s*${codes}\\s*(?:双飞|飞)?\\s*(?:各|个|每个|每注)\\s*(?:打|记|买)\\s*${price}${end}`,'iu'));
-  if(!m)return null;
+  const m=text.match(new RegExp(`^\\s*${marker}\\s*${codes}\\s*(?:双飞|飞)?\\s*(?:各|个|每个|每注)\\s*(?:打|记|买)?\\s*${price}${end}`,'iu'));
+  if (!m) {
+    const bare = text.match(new RegExp(`^\\s*${marker}\\s*[:：]?\\s*(\\d{2}(?:[\\s、，,.。/\\-]+\\d{2})+)${end}`,'iu'));
+    if (!bare) return null;
+    return { lottery: bare[1] || '福彩', selections: bare[2].match(/\d{2}/g),
+      stake: plays.doubleFly.base, claimed: bare[3] == null ? '' : Number(bare[3]) };
+  }
   const selections=m[2].match(/\d{2}/g);
   const stake=chineseAmount(m[3])*(m[4]==='倍'?10:/毛|角/.test(m[4]||'')?0.1:1);
-  return {lottery:m[1],selections,stake,claimed:m[5]==null?'':Number(m[5])};
+  return {lottery:m[1] || '福彩',selections,stake,claimed:m[5]==null?'':Number(m[5])};
 }
 
 function parseSharedRatePositionRows(value) {
