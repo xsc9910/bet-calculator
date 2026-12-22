@@ -9,6 +9,11 @@ const calculate = Function('localStorage', 'document', 'confirm', 'navigator',
     () => false, { clipboard: { writeText() {} } });
 
 const cases = [
+  ...['16米', '16'].map(total => [
+    `1直1组尾随原报金额${total}`,
+    `777 778 787 788 877 878 887 888\n1直1组${total}`,
+    32, 16
+  ]),
   ...['3D', '3d', '福彩3D', '３Ｄ', '三D'].map(marker => [
     `彩种标记 ${marker} 紧跟号码`,
     `801 810 720 702 612 621 531 513 225 522${marker}直3\n044 422 008 440 611 125 215 129 912 127 712 812 128 221${marker}直2\n019 016 013 103体直2\n共132`,
@@ -117,9 +122,9 @@ for (let first = 0; first < independentSegments.length; first += 1) {
 }
 
 let failed = 0;
-for (const [name, input, expected] of cases) {
+for (const [name, input, expected, expectedClaimed] of cases) {
   const result = calculate(input);
-  if (!result.confident || result.amount !== expected) {
+  if (!result.confident || result.amount !== expected || (expectedClaimed !== undefined && result.claimed !== expectedClaimed)) {
     failed += 1;
     console.log(`FAIL ${name}: expected ${expected}, got ${result.amount}; ${JSON.stringify(result)}`);
   } else console.log(`PASS ${name}: ${result.amount}`);
