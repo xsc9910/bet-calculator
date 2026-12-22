@@ -9,6 +9,8 @@ const calculate = Function('localStorage', 'document', 'confirm', 'navigator',
     () => false, { clipboard: { writeText() {} } });
 
 const cases = [
+  ['两码组三组六省略各', '12组三组六10米', 20],
+  ['体彩两码组六组三省略各', '体12组六组三10米', 20],
   ...['16米', '16'].map(total => [
     `1直1组尾随原报金额${total}`,
     `777 778 787 788 877 878 887 888\n1直1组${total}`,

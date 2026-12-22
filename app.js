@@ -2658,7 +2658,7 @@ function parseSharedTwoCodeRows(text) {
 
 function parseSharedTwoCodeGroupPlays(text) {
   const normalized = normalizeChineseClaimedTotals(text);
-  const match = normalized.match(/^\s*(福彩体彩|福体|福彩|体彩|排列三|排三|3\s*[Dd]|[福褔体體排])\s*(\d{2}(?:[\s、，,.\/\-]+\d{2})*)\s*(?:组六\s*组三|组三\s*组六)\s*各\s*([零〇一二两三四五六七八九十百]+|\d+(?:\.\d+)?)\s*(倍|元|米|块|毛|角)\s*(?:(?:合计|总计|共计|共)\s*[:：]?\s*\d+(?:\.\d+)?\s*(?:元|米|块)?)?$/i);
+  const match = normalized.match(/^\s*(福彩体彩|福体|福彩|体彩|排列三|排三|3\s*[Dd]|[福褔体體排])\s*(\d{2}(?:[\s、，,.\/\-]+\d{2})*)\s*(?:组六\s*组三|组三\s*组六)\s*(?:各\s*)?([零〇一二两三四五六七八九十百]+|\d+(?:\.\d+)?)\s*(倍|元|米|块|毛|角)\s*(?:(?:合计|总计|共计|共)\s*[:：]?\s*\d+(?:\.\d+)?\s*(?:元|米|块)?)?$/i);
   if (!match) return null;
   const [, lottery, picks, value, unit] = match;
   const pairs = picks.match(/\d{2}/g);
