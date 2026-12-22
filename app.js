@@ -6337,10 +6337,39 @@ function parseTwoCodeSixSegments(source) {
   return sawSix?{rows,claimed}:null;
 }
 
+function parseNamedSinglePositions(value) {
+  const text = normalizeAuditNotation(String(value));
+  const claimed = extractClaimedAmount(text);
+  const body = text.replace(/^(?:福彩体彩|福体|福彩|体彩|排列三|排三|[福褔体體排])\s*[:：]?\s*/, '')
+    .replace(/\s*(?:合计|总计|共计|一共|共)\s*[:：]?\s*\d+(?:\.\d+)?\s*(?:元|米|块)?\s*$/, '').trim();
+  const match = body.match(/^((?:[百十个]位[ \t]*[:：]?[ \t]*\d(?:[ \t]*\r?\n|[ \t]*[、，,][ \t]*|[ \t]+(?=[百十个]位)))*[百十个]位[ \t]*[:：]?[ \t]*\d)(?:\s*(?:各打|各|打)?\s*([零〇一二两三四五六七八九十百]+|\d+(?:\.\d+)?)\s*(倍|元|米|块|毛|角))?$/);
+  if (!match) return null;
+  const positions = [...match[1].matchAll(/([百十个])位[ \t]*[:：]?[ \t]*(\d)/g)];
+  const stake = match[2] === undefined ? null
+    : chineseAmount(match[2]) * (match[3] === '倍' ? plays.pos1.base : /毛|角/.test(match[3]) ? 0.1 : 1);
+  return { positions, stake, claimed, lotteries: lotteryTargets(text) };
+}
+
 function autoCalculateBet(text, allowCompound = true) {
   const originalText = text;
   text = normalizeBasicPlayColloquialisms(text);
   text = String(text).replace(/\bP\s*3\b/gi, '排三');
+  const namedPositions = parseNamedSinglePositions(text);
+  if (namedPositions) {
+    const { positions, stake, claimed, lotteries } = namedPositions;
+    const labels = positions.map(([, position, digit]) => `${position}位${digit}`);
+    if (stake === null) return {
+      amount: '', claimed, confident: false,
+      reasons: [`已识别为一码定位：${labels.join('、')}`],
+      needs: [`${labels.join('、')}缺少投注金额或倍数，请在号码后补写「各5米」或「各1倍」。`]
+    };
+    const subtotal = Number((stake * lotteries.length).toFixed(2));
+    return {
+      amount: Number((subtotal * positions.length).toFixed(2)), claimed, confident: true,
+      reasons: labels.map(label => `${label} 一码定位，每项${money(stake)}元${lotteries.length === 2 ? '，福彩体彩各算一次' : ''}`),
+      calculationAmounts: labels.map(() => subtotal)
+    };
+  }
   const wildcardPosition = parseWildcardPositionPicks(text);
   if (wildcardPosition) {
     const { codes, stake } = wildcardPosition;
@@ -7537,6 +7566,14 @@ function parseStandaloneMultiGroupStakes(text) {
 
 function scanEntryForDraw(entry, lottery, draw) {
   entry = {...entry, original: normalizeBasicPlayColloquialisms(entry.original || '')};
+  const namedPositions = parseNamedSinglePositions(entry.original);
+  if (namedPositions && /^\d{3}$/.test(draw)) {
+    if (namedPositions.stake === null || !namedPositions.lotteries.includes(lottery)) return [];
+    const indexes = { 百: 0, 十: 1, 个: 2 };
+    return namedPositions.positions.filter(([, position, digit]) => draw[indexes[position]] === digit)
+      .map(([, position, digit], index) => makeWinningEntry(entry, lottery, plays.pos1.name,
+        `${position}位${digit}`, namedPositions.stake, plays.pos1.prize / plays.pos1.base, index));
+  }
   const sixSegments=parseTwoCodeSixSegments(entry.original);
   if(sixSegments && /^\d{3}$/.test(draw)) {
     const wins=[];
