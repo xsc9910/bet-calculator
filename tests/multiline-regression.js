@@ -9,6 +9,7 @@ const calculate = Function('localStorage', 'document', 'confirm', 'navigator',
     () => false, { clipboard: { writeText() {} } });
 
 const cases = [
+  ['福彩各打2单1徂', '532\n924\n福彩各打2单1徂', 12],
   ['两位号码共用组六和组三倍数', '12 34 56 组六组三各一倍', 60],
   ['两位号码共用组三和组六倍数', '体12、34、56 组三组六各2倍', 120],
   ['逗号分隔的多个独胆金额与末尾彩种', '独胆4、100，独胆5，50福', 150],

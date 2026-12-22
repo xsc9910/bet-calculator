@@ -6268,6 +6268,7 @@ function parsePricedListsAndRotors(text) {
 function normalizeBasicPlayColloquialisms(text) {
   return String(text || '')
     .replace(/([零〇一二两三四五六七八九十百\d]+)\s*值(?=\s*(?:俩|两|[零〇一二三四五六七八九十百\d]+)?\s*(?:组|选|倍|$))/g, '$1直')
+    .replace(/([零〇一二两三四五六七八九十百\d]+[ \t]*(?:直选|直|单)[ \t]*[零〇一二两三四五六七八九十百\d]+[ \t]*)徂/g, '$1组')
     .replace(/俩(?=\s*(?:组|直|单|倍))/g, '两')
     .replace(/(?<=\d{3})\s*\*(?=\s*(?:\d{3}(?!\d)|[零〇一二两三四五六七八九十百\d]+\s*(?:直|单|组)))/g, ' ');
 }
