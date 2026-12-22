@@ -6289,15 +6289,41 @@ function parsePricedListsAndRotors(text) {
 }
 
 function normalizeBasicMultipliers(text) {
-  return text.replace(/((?:(?<!\d)\d{3}(?!\d)[ \t]*(?:(?:福彩|体彩|排列三|排三|[福褔体體排])[ \t]*[:：]?[ \t]*)?|^[ \t]*)(?:直选|组选|直组|单组|直|单|组(?![三六]))[ \t]*(?:(?:各打|各|打)[ \t]*)?)(\d+|[零〇一二两三四五六七八九十百]+)(?:[ \t]*倍)?(?=[ \t]*(?:[。,.，;；][ \t]*)?(?:\r?$|(?:合计|总计|共计|一共|共)[ \t]*[:：]?[ \t]*\d))/gm,
+  return text.replace(/((?:(?<!\d)\d{3}(?!\d)[ \t]*(?:(?:福彩|体彩|排列三|排三|[福褔体體排])[ \t]*[:：]?[ \t]*)?|^[ \t]*)(?:直选|组选|直组|单组|直|单|组(?![三六]))[ \t]*)(\d+|[零〇一二两三四五六七八九十百]+)(?:[ \t]*倍)?(?=[ \t]*(?:[。,.，;；][ \t]*)?(?:\r?$|(?:合计|总计|共计|一共|共)[ \t]*[:：]?[ \t]*\d))/gm,
     (_, play, count) => `${play}${chineseAmount(count)}倍`);
 }
 
+function normalizeStandaloneGroupAmount(text) {
+  const marker = '((?:福彩体彩|福体|福彩|体彩(?:排列三)?|排列三|排三|[福褔体體排])\\s*[:：]?[ \t]*)?';
+  const picks = '(\\d{4,10}(?:[\\s、，,./-]+\\d{4,10})*)';
+  const play = '(组六|组三)';
+  const rate = '([0-9０-９]{1,3}(?:[,，][0-9０-９]{3})+(?:\\.\\d+)?|[0-9０-９]+(?:\\.\\d+)?|[一二两三四五六七八九]千[零〇一二两三四五六七八九十百]*)[ \t]*(元|米|块|毛|角|倍)?';
+  const end = '[ \t]*[。.,，；;]?(?=[ \t]*(?:\\r?$|(?:合计|总计|共计|一共|共)\\s*\\d))';
+  const action = '(?:各打|各|打|记|买)';
+  const suffix = new RegExp(`^[ \t]*${marker}${picks}\\s*${play}\\s*[:：]?[ \t]*(?:${action}[ \t]*)?${rate}${end}`, 'gm');
+  const prefix = new RegExp(`^[ \t]*${marker}${play}\\s*[:：]?\\s*${picks}(?:\\s*${action}\\s*|\\s+)${rate}${end}(?![ \t]*\\r?\\n[ \t]*\\d{4,10}[ \t]+\\d+(?:\\.\\d+)?(?:[ \t]*(?:元|米|块))?[ \t]*$)`, 'gm');
+  const header = new RegExp(`^[ \t]*${marker}${play}[ \t]*[:：]?[ \t]*${rate}[ \t]*\\r?\\n[ \t]*${picks}${end}`, 'gm');
+  const format = (lottery, pools, label, value, unit) => {
+    let amount = value.normalize('NFKC').replace(/[,，]/g, '');
+    if (amount.includes('千')) {
+      const [thousands, remainder] = amount.split('千');
+      amount = chineseAmount(thousands) * 1000 + (remainder ? chineseAmount(remainder.replace(/^[零〇]/, '')) : 0);
+    }
+    return `${(lottery || '').replace(/[:：]/g, ' ').trim()} ${pools} ${label}${amount}${unit || '元'}`.trim();
+  };
+  return text.replace(header, (_, lottery, label, amount, unit, pools) => format(lottery, pools, label, amount, unit))
+    .replace(suffix, (original, lottery, pools, label, amount, unit) =>
+      (unit && /^[0-9]+(?:\.\d+)?$/.test(amount)) || (/各/.test(original) && /^\d{1,3}(?:\.\d+)?$/.test(amount) && !/[：:。.,，；;]$/.test(original))
+        ? original : format(lottery, pools, label, amount, unit))
+    .replace(prefix, (original, lottery, label, pools, amount, unit) =>
+      unit && /^[0-9]+(?:\.\d+)?$/.test(amount) ? original : format(lottery, pools, label, amount, unit));
+}
+
 function normalizeBasicPlayColloquialisms(text) {
-  return normalizeBasicMultipliers(normalizeWelfare3DMarker(text)
+  return normalizeBasicMultipliers(normalizeStandaloneGroupAmount(normalizeWelfare3DMarker(text))
     .replace(/([零〇一二两三四五六七八九十百\d]+)\s*值(?=\s*(?:俩|两|[零〇一二三四五六七八九十百\d]+)?\s*(?:组|选|倍|$))/g, '$1直')
     .replace(/([零〇一二两三四五六七八九十百\d]+[ \t]*(?:直选|直|单)[ \t]*[零〇一二两三四五六七八九十百\d]+[ \t]*)徂/g, '$1组')
-    .replace(/((?<!\d)[1一][ \t]*(?:直|单)[ \t]*[1一][ \t]*组)[ \t]*(?:\r?\n[ \t]*)?(\d+(?:\.\d+)?[ \t]*(?:元|米|块)?)(?:[ \t]*[.。；;，,])?(?=[ \t]*\r?$)/gm, '$1 合计$2')
+    .replace(/((?<!\d)[1一][ \t]*(?:直|单)[ \t]*[1一][ \t]*组)[ \t]*(?:\r?\n[ \t]*)?(\d+(?:\.\d+)?[ \t]*(?:元|米|块)?)(?:[ \t]*[.。；;，,])?(?=[ \t]*\r?$)(?!(?:[ \t]*\r?\n)+[ \t]*\d{3}(?!\d))/gm, '$1 合计$2')
     .replace(/((?:直选|直组|单组|组选|直|单|组)[ \t]*)\.(?=\d)/g, (_, play) => `${play}0.`)
     .replace(/((?:直选|直组|单组|组选|直|单|组)[ \t]*)[零〇]点([零〇一二两三四五六七八九]+)/g,
       (_, play, digits) => `${play}0.${[...digits].map(chineseAmount).join('')}`)
@@ -6306,7 +6332,6 @@ function normalizeBasicPlayColloquialisms(text) {
         ? `${direct}${directRate}${directRate.includes('.') ? '元' : '倍'} ${group}${groupRate}${groupRate.includes('.') ? '元' : '倍'}` : match)
     .replace(/((?:和值|跨度)\s*\d{1,2}[ \t]+|(?:组三\s*组六|组六\s*组三)[ \t]*(?:各[ \t]*)?)(0?\.\d+)(?=[ \t]*(?:\r?$|合计|总计|共计|一共|共))/gm, '$1$2元')
     .replace(/^[ \t]*((?:(?:福彩体彩|福体|福彩|体彩|排列三|排三|[福褔体體排])[ \t]*)?\d{3}(?:[ \t、，,./-]+\d{3})*[ \t]*(?:各[ \t]*|[ \t]+)0?\.\d+)(?=[ \t]*(?:\r?$|合计|总计|共计|一共|共))/gm, '$1元')
-    .replace(/^([ \t]*(?:(?:福彩体彩|福体|福彩|体彩|排列三|排三|[福褔体體排])\s*[:：]?[ \t]*)?\d{4,10})\s*((?:组六|组三)[ \t]*(?:(?:各打|各|打|记|买)[ \t]*)?)([1-9]\d{3,})(?=[ \t]*(?:\r?$|(?:合计|总计|共计|一共|共)\s*\d))/gm, (_, picks, play, amount) => `${picks.replace(/[:：]/, ' ')} ${play}${amount}元`)
     .replace(/俩(?=\s*(?:组|直|单|倍))/g, '两')
     .replace(/(?<=\d{3})\s*\*(?=\s*(?:\d{3}(?!\d)|[零〇一二两三四五六七八九十百\d]+\s*(?:直|单|组)))/g, ' '));
 }
