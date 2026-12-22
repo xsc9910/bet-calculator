@@ -6329,6 +6329,7 @@ function parseTwoCodeSixSegments(source) {
 }
 
 function autoCalculateBet(text, allowCompound = true) {
+  const originalText = text;
   text = normalizeBasicPlayColloquialisms(text);
   text = String(text).replace(/\bP\s*3\b/gi, '排三');
   const sixSegments=parseTwoCodeSixSegments(text);
@@ -7196,38 +7197,62 @@ function autoCalculateBet(text, allowCompound = true) {
   if (claimed !== '') {
     reasons.push('已识别原文金额，但无法从原文可靠拆出全部投注项目。');
     return { amount: '', claimed, confident: false, reasons,
-      needs: requiredBetDetails(clean) };
+      needs: requiredBetDetails(originalText) };
   }
   reasons.push('未识别到可可靠计算的玩法和金额。');
   return { amount: '', claimed: '', confident: false, reasons,
-    needs: requiredBetDetails(clean) };
+    needs: requiredBetDetails(originalText) };
 }
 
-function requiredBetDetails(text) {
-  const needs = [];
-  const hasLottery = /福彩|[福褔]|体彩|[体體]|排列三|排三|排家|3\s*[Dd]|三\s*[DdBb]|三[弟地]/i.test(text);
-  const threeDigitNumbers = extractThreeDigitNumbers(text);
-  const positions = [...text.matchAll(/(百位?|十位?|个位?)\s*[:：]?\s*(全部|\d+)/g)];
-  const hasNumber = threeDigitNumbers.length > 0 || positions.length > 0 || /(?:独胆|毒|扣)\s*\d/.test(text);
-  const playMatches = text.match(/直选|直组|组选|组六|组三|单挑|单|双飞|飞|定位|独胆|毒|扣|对子|跨度|胆拖|复式|复试|转圈|粘边赖|豹子|和值/g) || [];
-  const hasPlay = playMatches.length > 0;
-  const hasRate = /(\d+(?:\.\d+)?|[零〇一二两三四五六七八九十百]+)\s*(?:倍|毛|角|元|米|块)|(?:直|组|单|飞|定位)\s*(?:各\s*)?\d+\.\d+|[=＝]\s*\d/.test(text);
-  if (!hasLottery) needs.push('补充彩票类型：请注明“福/福彩”或“体/体彩”。');
-  if (!hasNumber) needs.push('未找到可投注号码：请写明三位号码、百/十/个位定位数字或胆码。');
-  if (!hasPlay) needs.push('补充玩法：例如直、组、组三、组六、定位、双飞等。');
-  if (!hasRate) {
-    const found = [threeDigitNumbers.length ? `${threeDigitNumbers.length}个三位号码` : '', positions.length ? `${positions.length}个定位字段` : '', playMatches.length ? `玩法“${[...new Set(playMatches)].join('、')}”` : ''].filter(Boolean).join('、');
-    needs.push(`已识别${found || '投注内容'}，但没有找到金额或倍数；请补“1倍”或“每个2元”。`);
+function requiredBetDetails(text, { includeFallback = true } = {}) {
+  const lines = String(text).split(/\r?\n/).map((line, index) => ({
+    text: line.trim(),
+    label: `第${index + 1}行「${line.trim()}」`
+  })).filter(line => line.text);
+  const playPattern = /直选|组选|组六|组三|直组|直|组|单|飞|定位|百位|十位|个位|独胆|胆码|胆|毒|扣|对子|跨度|跨|胆拖|复式|复试|转圈|粘边赖|豹子|和值/;
+  const numberRows = [];
+  const playRows = [];
+  const rateRows = [];
+  const issues = [];
+  for (const line of lines) {
+    const body = normalizeWelfare3DMarker(line.text).replace(/^(?:福彩体彩|福体|福彩|体彩|排列三|排三|[福褔体體排])\s*[:：]?\s*/, '')
+      .replace(/(?:合计|总计|共计|一共|共|总)\s*[:：]?\s*\d.*$/, '').trim();
+    if (!body) continue;
+    if (/(?<!\d)\d{3}(?!\d)|[0-9Xx*]{3}(?=\s*[-—－:：=])|(?:百|十|个)位?\s*[:：]?\s*\d|(?:胆|毒|扣|飞|和值|跨度|对子)\s*\d/.test(body)) {
+      numberRows.push(line);
+    }
+    if (playPattern.test(body)) playRows.push(line);
+    if (/(?:\d+(?:\.\d+)?|[零〇一二两三四五六七八九十百]+)\s*(?:倍|毛|角|元|米|块)|(?:直|组|单|飞|各|打)\s*\d+(?:\.\d+)?\s*$/.test(body)) {
+      rateRows.push(line);
+    }
+    const bareRate = body.match(/(?:各打|各|打)[ \t]*\d+\s*$/);
+    if (bareRate) {
+      issues.push(`${line.label}：「${bareRate[0].trim()}」未写单位或“倍”，这一写法无法确定是金额还是倍数。`);
+    }
+    const incompletePosition = body.match(/^([\d*Xx]{3})\s*[-—－:：=＝]\s*$/);
+    if (incompletePosition && /[*Xx]/.test(incompletePosition[1])) {
+      issues.push(`${line.label}：定位号码 ${incompletePosition[1]} 后面缺金额或倍数，请补在分隔符后。`);
+    }
+    const sum = body.match(/^和值\s*[:：]?\s*(\d{1,2})(?!\d)(?=\s|$)/);
+    if (sum && Number(sum[1]) > 27) issues.push(`${line.label}：和值 ${sum[1]} 超出 0–27，请核对这个和值。`);
   }
-  const bareAmounts = [...text.matchAll(/(?:各|打)\s*(\d+(?:\.\d+)?)(?!\s*(?:倍|毛|角|元|米|块))/g)].map(match => match[1]);
-  if (bareAmounts.length) needs.push(`“${bareAmounts.map(value => `各/打${value}`).join('、')}”未写单位或“倍”，无法确认它是金额还是倍数。`);
-  const unitlessPlayAmounts = [...text.matchAll(/(?:直组|直|组|单|飞)\s*(0?\.\d+)(?!\s*(?:毛|角|元|米|块))/g)].map(match => match[1]);
-  if (unitlessPlayAmounts.length) needs.push(`“${unitlessPlayAmounts.map(value => `玩法${value}`).join('、')}”未写单位，无法确认是每项金额还是简写倍率。`);
-  if (!needs.length) {
-    const found = [threeDigitNumbers.length ? `${threeDigitNumbers.length}个三位号码` : '', positions.length ? `${positions.length}个定位字段` : '', playMatches.length ? `玩法“${[...new Set(playMatches)].join('、')}”` : ''].filter(Boolean).join('、');
-    needs.push(`已识别${found}，但这些信息没有组成可唯一计算的投注段；请把对应号码、玩法和金额写在同一段。`);
+  if (issues.length) return issues;
+  if (numberRows.length && !playRows.length && !rateRows.length) {
+    return [`${numberRows[0].label}：识别到号码，但整段找不到可对应的玩法和投注金额。请在这组号码后写明玩法及金额，例如「直各2元」。`];
   }
-  return needs;
+  if (numberRows.length && !playRows.length) {
+    return [`${numberRows[0].label}：找到了号码和金额，但无法确定这组号码按什么玩法计，请补上对应的玩法。`];
+  }
+  if (numberRows.length && playRows.length && !rateRows.length) {
+    return [`${playRows[0].label}：找到了玩法和号码，但找不到对应的投注金额或倍数。原报合计仅用于核对，请在该玩法后补每注金额或倍数。`];
+  }
+  if (!numberRows.length && playRows.length && !/和值|跨度|对子|豹子|全包|大小|单双|拖|组三|组六|飞|定位/.test(text)) {
+    return [`${playRows[0].label}：识别到玩法，但找不到能与它配对的三位号码。请核对这项对应的号码。`];
+  }
+  if (!includeFallback || !lines.length) return [];
+  const relevant = [...new Set([...numberRows, ...playRows, ...rateRows])];
+  const references = (relevant.length ? relevant : lines).slice(0, 4).map(line => line.label);
+  return [`无法确定这些内容如何配成一项投注：${references.join('、')}。请明确哪组号码对应哪个玩法和额度。`];
 }
 
 function numericValue(value) {
@@ -8660,7 +8685,11 @@ function renderBetParseDetails(result, detectedLotteries, recordMessage = '') {
   });
   if (!result.confident) {
     add('需要核对', 'parse-needs-heading');
-    (result.needs || ['请补充完整投注写法和计算金额。']).forEach(need => add(need, 'parse-need'));
+    const preciseIssues = requiredBetDetails($('rawBetText').value, { includeFallback: false });
+    const messages = preciseIssues.length
+      ? preciseIssues
+      : result.needs || requiredBetDetails($('rawBetText').value);
+    messages.forEach(message => add(message, 'parse-need'));
   }
   if (recordMessage) add(recordMessage, 'parse-record-note');
 }
