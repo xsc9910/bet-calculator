@@ -8643,11 +8643,11 @@ function renderBetParseDetails(result, detectedLotteries, recordMessage = '') {
   result.reasons.forEach((reason, index) => {
     const warning = /不符|不一致/.test(reason);
     if (amounts[index] === undefined) {
-      add(reason, warning ? 'parse-state-warning' : '');
+      add(reason, warning ? 'parse-need' : '');
       return;
     }
     const row = document.createElement('div');
-    row.className = 'parse-calculation-row';
+    row.className = warning ? 'parse-calculation-row parse-calculation-mismatch' : 'parse-calculation-row';
     const explanation = document.createElement('span');
     explanation.textContent = reason;
     if (warning) explanation.className = 'parse-state-warning';

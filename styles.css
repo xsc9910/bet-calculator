@@ -312,6 +312,15 @@ td:nth-child(5) { width: 48px; }
   padding: 5px 0;
   border-bottom: 1px solid #dce5df;
 }
+.parse-calculation-mismatch {
+  margin: 5px 0;
+  padding: 8px 10px;
+  border: 1px solid #f0b1ab;
+  border-left: 4px solid #c8342e;
+  border-radius: 5px;
+  background: #ffe8e6;
+}
+.parse-calculation-mismatch .parse-calculation-amount { color: #b42318; }
 .parse-calculation-row span { min-width: 0; overflow-wrap: anywhere; }
 .parse-calculation-amount { flex: none; color: #124d3b; white-space: nowrap; }
 .parse-state-warning { color: #b42318; font-weight: 800; }
