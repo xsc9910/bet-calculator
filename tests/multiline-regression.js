@@ -9,6 +9,9 @@ const calculate = Function('localStorage', 'document', 'confirm', 'navigator',
     () => false, { clipboard: { writeText() {} } });
 
 const cases = [
+  ...['和值三倍\n1\n23\n21', '和值三倍 1 23 21', '1 23 21\n和值三倍', '和值 1 23 21 三倍'].map(input => [
+    `和值和倍数的位置 ${input}`, input, 90
+  ]),
   ['和值小数省略单位', '福和值9 0.3', 0.3],
   ['跨度小数省略单位', '福跨度3 0.2', 0.2],
   ['两码组合小数省略单位', '福12组三组六0.3', 0.6],

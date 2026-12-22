@@ -5540,15 +5540,19 @@ function parseImplicitMultiGroup6(text) {
 }
 
 function parseMultilineSumList(text) {
-  if (!/\r?\n/.test(text)) return null;
   const normalized = normalizeChineseClaimedTotals(String(text)).replace(/\\(?=\s*\r?\n)/g, '');
   const markerPattern = /福彩体彩|福体|福彩\s*3\s*[Dd]|福彩|体彩|排列三|排三|3\s*[Dd]|[福褔体體排]/gi;
   const markers = normalized.match(markerPattern) || [];
   if (markers.length > 1) return null;
   const lottery = markers[0] || '福';
   const body = normalized.replace(markerPattern, ' ').replace(/(?:合计|总计|共计|一共|共|计)\s*[:：]?\s*\d+(?:\.\d+)?\s*(?:元|米|块)?\s*$/, '').trim();
-  const prefix = body.match(/^和值\s*[:：]?\s*(?:各打|各|打|记|买)\s*([零〇一二两三四五六七八九十百]+|\d+(?:\.\d+)?)\s*(倍|元|米|块|毛|角)\s*(\d{1,2}(?:[\s、，,.。/\-]+\d{1,2})*)$/);
-  const match = prefix ? [prefix[0],prefix[3],prefix[1],prefix[2]] : body.match(/^和值\s*[:：]?\s*(\d{1,2}(?:[\s、，,.。/\-]+\d{1,2})*)\s*(?:各打|各|打|记|买)\s*([零〇一二两三四五六七八九十百]+|\d+(?:\.\d+)?)\s*(倍|元|米|块|毛|角)$/);
+  const picks = '(\\d{1,2}(?:[\\s、，,.。/\\-]+\\d{1,2})*)';
+  const price = '([零〇一二两三四五六七八九十百]+|\\d+(?:\\.\\d+)?)\\s*(倍|元|米|块|毛|角)';
+  const action = '(?:各打|各|打|记|买)';
+  const prefix = body.match(new RegExp(`^和值\\s*[:：]?\\s*(?:${action}\\s*)?${price}\\s*${picks}$`));
+  const match = prefix ? [prefix[0], prefix[3], prefix[1], prefix[2]]
+    : body.match(new RegExp(`^和值\\s*[:：]?\\s*${picks}(?:\\s*${action}\\s*|\\s+)${price}$`))
+      || body.match(new RegExp(`^${picks}\\s*和值\\s*[:：]?\\s*(?:${action}\\s*)?${price}$`));
   if (!match) return null;
   const sums = match[1].match(/\d{1,2}/g).map(Number);
   if (sums.some(sum => sum > 27)) return null;
