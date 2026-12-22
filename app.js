@@ -5863,7 +5863,7 @@ function parsePlusSeparatedRateBlocks(value) {
   const header=lines.shift()?.match(/^(福彩体彩|福体|福彩|体彩|排列三|排三|3\s*[Dd]|[福褔体體排])\s*[:：]?$/i);
   const rateStart=/^(?:直组|单组|组直|组单|\d+(?:\.\d+)?(?:倍|元|米|块)?(?:直|单))/;
   const firstRate=lines.findIndex(x=>rateStart.test(x));
-  if(!header||!text.includes('+')||firstRate<0||!lines.slice(firstRate+1).some(x=>/^\d{3}(?:[\s、，,.。/+＋-]+\d{3})*[\s、，,.。/+＋-]*$/.test(x)))return null;
+  if(!header||!lines.some(line=>/^\d{3}\s*[+＋]\s*\d{3}\b/.test(line))||firstRate<0||!lines.slice(firstRate+1).some(x=>/^\d{3}(?:[\s、，,.。/+＋-]+\d{3})*[\s、，,.。/+＋-]*$/.test(x)))return null;
   const parts=[];let numbers=[];
   const valuePattern='([零〇一二两三四五六七八九十百]+|\\d+(?:\\.\\d+)?)';
   const unit='(倍|元|米|块|毛|角)?';
@@ -5903,11 +5903,11 @@ function parsePrefixGroupSlashPrice(value) {
 }
 
 function parseScopedBasicGroupFly(value) {
-  const text=normalizeAuditNotation(String(value)),claimed=extractClaimedAmount(text);
+  const text=normalizeAuditNotation(String(value)).replace(/^总(?=[ \t]*[:：]?[ \t]*\d+(?:\.\d+)?[ \t]*(?:元|米|块)?[ \t]*$)/gm,'总计'),claimed=extractClaimedAmount(text);
   const lines=text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
   const marker=/^(福彩体彩|福体|福彩|体彩|排列三|排三|3\s*[Dd]|[福褔体體排])\s*[:：]\s*/i;
   const labels=lines.map(x=>x.match(marker)).filter(Boolean);
-  if(labels.length<2||new Set(labels.flatMap(x=>lotteryTargets(x[1]))).size<2||!/(?:各)?(?:一直一组|一组一直|一单一组|一组一单)/.test(text)||!/(?:双飞|飞)\s*\d{2}/.test(text))return null;
+  if(labels.length<2||new Set(labels.flatMap(x=>lotteryTargets(x[1]))).size<2||!/(?:各)?(?:一直一组|一组一直|一单一组|一组一单)/.test(text)||!/(?:双飞|飞)\s*\d{1,2}/.test(text))return null;
   let lottery='',pending=[];const parts=[];
   for(let line of lines){
     const label=line.match(marker);if(label){if(pending.length)return {incomplete:true,claimed};lottery=label[1];line=line.slice(label[0].length).trim();}
@@ -5918,8 +5918,8 @@ function parseScopedBasicGroupFly(value) {
     if(pending.length)return {incomplete:true,claimed};
     let m=line.match(/^(\d{4,10})\s*(组六组三|组三组六|组六|组三)\s*(各)?\s*([零〇一二两三四五六七八九十百]+|\d+(?:\.\d+)?)\s*(倍|元|米|块|毛|角)?$/);
     if(m){const pool=m[1],size=pool.length;if(new Set(pool).size!==size)return {incomplete:true,claimed};const stake=chineseAmount(m[4])*(m[5]==='倍'?10:/毛|角/.test(m[5]||'')?0.1:1);for(const play of m[2].match(/组三|组六/g)){const key=play==='组六'?'group6Multi':'group3Multi';if(!plays[key].prizeBySize[size])return {incomplete:true,claimed};parts.push({lottery,type:key,pool,stake});}continue;}
-    m=line.match(/^(?:双飞|飞)\s*(\d{2}(?:[\s、，,.。/\-]+\d{2})*)\s*各(?:打)?\s*([零〇一二两三四五六七八九十百]+|\d+(?:\.\d+)?)\s*(倍|元|米|块|毛|角)?$/);
-    if(m){const pairs=m[1].match(/\d{2}/g);if(pairs.some(x=>x[0]===x[1]))return {incomplete:true,claimed};parts.push({lottery,type:'fly',pairs,stake:chineseAmount(m[2])*(m[3]==='倍'?10:/毛|角/.test(m[3]||'')?0.1:1)});continue;}
+    m=line.match(/^(?:双飞|飞)\s*(\d{1,2}(?:[\s、，,.。/\-]+\d{1,2})*)\s*各(?:打)?\s*([零〇一二两三四五六七八九十百]+|\d+(?:\.\d+)?)\s*(倍|元|米|块|毛|角)?$/);
+    if(m){const pairs=m[1].match(/\d{1,2}/g);if(pairs.some(x=>x.length===2&&x[0]===x[1]))return {incomplete:true,claimed};parts.push({lottery,type:'fly',pairs,stake:chineseAmount(m[2])*(m[3]==='倍'?10:/毛|角/.test(m[3]||'')?0.1:1)});continue;}
     return {incomplete:true,claimed};
   }
   return pending.length||!parts.length?{incomplete:true,claimed}:{parts,claimed};
@@ -7527,7 +7527,10 @@ function scanEntryForDraw(entry, lottery, draw) {
     if(scopedBasicGroupFly.incomplete)return [];const wins=[],drawSet=new Set(draw),sorted=[...draw].sort().join('');
     for(const p of scopedBasicGroupFly.parts){if(!lotteryTargets(p.lottery).includes(lottery))continue;
       if(p.type==='basic'){for(const n of p.numbers){if(n===draw)wins.push(makeWinningEntry(entry,lottery,plays.direct.name,n,2,plays.direct.prize/plays.direct.base,wins.length));if(drawSet.size>1&&[...n].sort().join('')===sorted){const play=drawSet.size===2?plays.group3:plays.group6;wins.push(makeWinningEntry(entry,lottery,play.name,n,2,play.prize/play.base,wins.length));}}}
-      else if(p.type==='fly'){for(const pair of p.pairs)if([...pair].every(d=>draw.includes(d)))wins.push(makeWinningEntry(entry,lottery,plays.doubleFly.name,pair,p.stake,plays.doubleFly.prize/plays.doubleFly.base,wins.length));}
+      else if(p.type==='fly'){for(const pair of p.pairs)if([...pair].every(d=>draw.includes(d))){
+        const play=pair.length===1?plays.singleDigit:plays.doubleFly;
+        wins.push(makeWinningEntry(entry,lottery,play.name,pair,p.stake,play.prize/play.base,wins.length));
+      }}
       else {const play=plays[p.type];if(drawSet.size===(p.type==='group6Multi'?3:2)&&[...drawSet].every(d=>p.pool.includes(d)))wins.push(makeWinningEntry(entry,lottery,play.name,p.pool,p.stake,play.prizeBySize[p.pool.length]/play.base,wins.length));}
     }return wins;
   }

@@ -9,6 +9,8 @@ const calculate = Function('localStorage', 'document', 'confirm', 'navigator',
     () => false, { clipboard: { writeText() {} } });
 
 const cases = [
+  ['福体分段直组带单飞双飞及简称总额', '福：123\n各一直一组\n飞39 49各10\n体：456\n各一直一组\n飞7 29各10\n总44', 48, 44],
+  ['重复福彩直组和末尾加法总计', '福\n123 456\n直1米组2米合计2*3=6\n福\n789\n直组5毛合计1\n合计6+1+2=9', 7, 9],
   ...['和值三倍\n1\n23\n21', '和值三倍 1 23 21', '1 23 21\n和值三倍', '和值 1 23 21 三倍'].map(input => [
     `和值和倍数的位置 ${input}`, input, 90
   ]),
