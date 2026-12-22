@@ -23,6 +23,6 @@ const source = `福
 const result = app.autoCalculateBet(source);
 
 assert.deepEqual([result.amount, result.claimed, result.confident], [82, 82, true], JSON.stringify(result));
-assert.match(result.reasons.join('\n'), /245.*=4元/);
-assert.match(result.reasons.join('\n'), /018.*=6元/);
+assert.match(result.reasons.join('\n'), /体彩.*1个号码.*小计 4 元/);
+assert.match(result.reasons.join('\n'), /体彩.*018.*小计 6 元/);
 console.log('LOTTERY_SECTION_LINES passed=1 failed=0');

@@ -35,7 +35,7 @@ const text=`福
 207 247 307 308
 直1米组2米合计12
 合计12+32+18+32+30+24+20+28+12+20+6+36=270`;
-const r=api.autoCalculateBet(text);assert.deepEqual([r.amount,r.claimed,r.confident],[220,270,true]);assert.equal(r.reasons.length,10);
+const r=api.autoCalculateBet(text);assert.deepEqual([r.amount,r.claimed,r.confident],[220,270,true]);assert.equal(r.reasons.filter(reason => /^第\d+段/.test(reason)).length,10);assert.match(r.reasons.at(-1),/多列了 18元、32元/);
 const wins=api.scanEntryForDraw({id:'test',original:text,amount:220},'福彩','131');
 assert.deepEqual(wins.map(x=>x.stake),[0.5,0.5,1,2,1,1]);
 assert.equal(api.scanEntryForDraw({id:'test',original:text,amount:220},'体彩','131').length,0);
