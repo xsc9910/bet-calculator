@@ -103,6 +103,12 @@ const pf=api.autoCalculateBet(positionFly);assert.deepEqual([pf.amount,pf.claime
 assert.deepEqual(pf.calculationAmounts,[36,20,30]);
 assert.equal(api.scanEntryForDraw({id:'t',original:positionFly,amount:86},'福彩','034').filter(w=>w.stake===0.2).length,2);
 console.log('PASS position punctuation and shared flies');
+const sharedDan='独胆3，7，各50，独胆8，100福';
+assert.equal(api.autoCalculateBet(sharedDan).amount,200);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:sharedDan,amount:200},'福彩','378').map(w=>w.stake),[50,50,100]);
+assert.equal(api.scanEntryForDraw({id:'t',original:sharedDan,amount:200},'体彩','378').length,0);
+assert.equal(api.autoCalculateBet('独胆2、4、9各20元，独胆5，80体').amount,140);
+console.log('PASS shared dan amounts and lottery scope');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));

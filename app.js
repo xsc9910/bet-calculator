@@ -5749,6 +5749,8 @@ function parseTrailingFixedDans(value) {
   const body=text.slice(0,tail.index);if((body.match(/独胆/g)||[]).length<2)return null;
   const rows=[];let remaining=body;
   while(remaining){remaining=remaining.replace(/^[\s、，,；;。]+/,'');if(!remaining)break;
+    const shared=remaining.match(/^独胆\s*(\d(?:\s*[、，,]\s*\d)+)\s*[、，,]?\s*各(?:打|记|买)?\s*(\d+(?:\.\d+)?)\s*(元|米|块|毛|角)?/);
+    if(shared){const stake=Number(shared[2])*(/毛|角/.test(shared[3]||'')?0.1:1);for(const digit of shared[1].match(/\d/g))rows.push({digit,stake});remaining=remaining.slice(shared[0].length);continue;}
     const m=remaining.match(/^独胆\s*(\d)\s*[、，,]\s*(\d+(?:\.\d+)?)\s*(元|米|块|毛|角)?/);if(!m)return {incomplete:true};rows.push({digit:m[1],stake:Number(m[2])*(/毛|角/.test(m[3]||'')?0.1:1)});remaining=remaining.slice(m[0].length);
   }
   return rows.length?{lottery:tail[1],rows}:null;
