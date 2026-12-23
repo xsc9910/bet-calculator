@@ -6,7 +6,7 @@ const elements = new Map();
 const element = () => ({
   value: '', checked: false, options: [], style: {}, className: '', textContent: '', innerHTML: '',
   classList: { toggle() {}, add() {}, remove() {} }, closest() { return null; }, replaceChildren() {},
-  append() {}, setAttribute() {}, showModal() {}, close() {}, click() {}
+  append() {}, focus() {}, setAttribute() {}, showModal() {}, close() {}, click() {}
 });
 const get = id => {
   if (!elements.has(id)) elements.set(id, element());
@@ -47,6 +47,17 @@ try {
   if (app.entries().length !== 1 || app.entries()[0].amount !== 8) {
     throw new Error('点击计算并记录后，应写入试算金额');
   }
+  const previewSearch = get('betPreviewSearchInput');
+  const clearPreviewSearch = get('clearBetPreviewSearch');
+  previewSearch.value = '无匹配记录';
+  previewSearch.oninput();
+  assert.equal(clearPreviewSearch.disabled, false);
+  assert.ok(!get('betPreviewList').innerHTML.includes(text));
+  clearPreviewSearch.onclick();
+  assert.equal(previewSearch.value, '');
+  assert.equal(clearPreviewSearch.disabled, true);
+  assert.match(get('betPreviewList').innerHTML, /福123 456直组各一倍/);
+  assert.equal(app.entries().length, 1);
   console.log('PASS 关闭自动计算后仅试算，点击后记录');
   get('multiEntryTab').onclick();
   const multiInput = get('multiBetText');

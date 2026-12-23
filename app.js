@@ -692,7 +692,9 @@ function formatBetTime(value) {
 
 function renderBetPreview() {
   // 投注内容只显示当前统计；结束统计后此处会自然清空，历史记录仍保留在金额总表。
-  const query = $('betPreviewSearchInput').value.trim().toLowerCase();
+  const search = $('betPreviewSearchInput');
+  $('clearBetPreviewSearch').disabled = search.value === '';
+  const query = search.value.trim().toLowerCase();
   const records = entriesForBetBatch('active');
   const isMulti = currentEntryMode === 'multi';
   const items = isMulti && multiPreviewBatchId === activeBetBatchId ? multiPreview : [];
@@ -9026,6 +9028,12 @@ document.querySelectorAll('.filter').forEach(b => b.onclick = () => {
 });
 $('searchInput').oninput = render;
 $('betPreviewSearchInput').oninput = renderBetPreview;
+$('clearBetPreviewSearch').onclick = () => {
+  const search = $('betPreviewSearchInput');
+  search.value = '';
+  renderBetPreview();
+  search.focus();
+};
 $('betSearchInput').oninput = render;
 $('onlyAnomalies').onchange = render;
 const winBatchFilter = $('winBatchFilter');
