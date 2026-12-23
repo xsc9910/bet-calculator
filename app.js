@@ -63,6 +63,7 @@ let batchDraws = winningState.batchDraws;
 let betEntries = loadBetEntries();
 let betBatches = loadBetBatches();
 let activeBetBatchId = loadActiveBetBatchId();
+let activePanel = 'intake';
 let currentBetBatchFilter = 'active';
 let winningBatchFilter = 'active';
 let sharedDraws = winningState.sharedDraws || batchDraws[activeBetBatchId] || Object.values(batchDraws).at(-1) || {};
@@ -231,14 +232,16 @@ function assignLegacyEntriesToActiveBatch() {
   return changed;
 }
 
-function render() {
-  const activeEntries = entriesForBetBatch('active');
-  const betTotal = sumMoney(activeEntries.map(entry => entry.amount));
-  const anomalyTotal = activeEntries.filter(e => anomalyFor(e)).length;
-  $('betCount').textContent = activeEntries.length;
-  $('betTotal').textContent = money(betTotal);
-  $('anomalyCount').textContent = anomalyTotal;
+function renderBetSummary() {
+  const filter = activePanel === 'betLedger' ? currentBetBatchFilter
+    : activePanel === 'ledger' ? selectedWinningBatchId() : 'active';
+  const rows = entriesForBetBatch(filter);
+  $('betCount').textContent = rows.length;
+  $('betTotal').textContent = money(sumMoney(rows.map(entry => entry.amount)));
+  $('anomalyCount').textContent = rows.filter(entry => anomalyFor(entry)).length;
+}
 
+function render() {
   const q = $('searchInput').value.trim().toLowerCase();
   const winBatchFilter = $('winBatchFilter');
   if (winningBatchFilter !== 'active' && !betBatches.some(batch => batch.id === winningBatchFilter)) winningBatchFilter = 'active';
@@ -268,6 +271,7 @@ function render() {
   const total = sumMoney(formulaEntries.map(entry => entry.prize));
   $('formulaText').textContent = `${values.length ? values.join('+') : '0'}=${money(total)}`;
   renderBetLedger();
+  renderBetSummary();
   renderBetPreview();
 }
 
@@ -279,6 +283,8 @@ function anomalyFor(entry) {
 }
 
 function renderBetLedger() {
+  if (currentBetBatchFilter !== 'active' && currentBetBatchFilter !== 'all'
+    && !betBatches.some(batch => batch.id === currentBetBatchFilter)) currentBetBatchFilter = 'active';
   const selectedEntries = entriesForBetBatch();
   const batchSelect = $('batchFilter');
   const entryBatchSelect = $('entryBatchFilter');
@@ -291,7 +297,6 @@ function renderBetLedger() {
         return `<option value="${batch.id}">${batch.label}（${summary.count}条 / ${money(summary.total)}）</option>`;
       })
     ].join('');
-    if (![...batchSelect.options].some(option => option.value === currentBetBatchFilter)) currentBetBatchFilter = 'active';
     batchSelect.value = currentBetBatchFilter;
   }
   if (entryBatchSelect) {
@@ -749,8 +754,10 @@ function escapeHtml(value) {
 }
 
 function switchTab(name) {
+  activePanel = name;
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === name));
+  renderBetSummary();
 }
 
 function populatePlays() {

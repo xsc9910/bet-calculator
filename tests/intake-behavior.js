@@ -24,7 +24,7 @@ global.setTimeout = callback => { callback(); return 0; };
 try {
   let confirmRefund = false;
   const app = Function('localStorage', 'document', 'confirm', 'navigator',
-    `${source}; return { entries: () => betEntries, preview: () => multiPreview, split: splitMultiBetMessages };`
+    `${source}; return { entries: () => betEntries, preview: () => multiPreview, split: splitMultiBetMessages, switchTab, createBetBatch };`
   )(localStorageMock, documentMock, () => confirmRefund, { clipboard: { writeText() {} } });
 
   assert.deepEqual(app.split('福111直1元\n体222直2元\n福333直3元').map(row=>row.body), ['福111直1元','体222直2元','福333直3元']);
@@ -216,6 +216,26 @@ try {
   get('manualBetAmount').value = '共 9 米';
   get('manualRecordBet').onclick();
   assert.deepEqual([app.entries().at(-1).amount, app.entries().at(-1).manual], [9, true]);
+  const readSummary = () => ['betCount', 'betTotal', 'anomalyCount'].map(id => Number(get(id).textContent));
+  const activeSummary = readSummary();
+  const otherBatch = app.createBetBatch('回归批次');
+  app.entries().push(
+    { id: 'history-1', batchId: otherBatch.id, record: 1, original: '福111直1元', amount: 1, claimed: '' },
+    { id: 'history-2', batchId: otherBatch.id, record: 2, original: '福222直2元', amount: 2, claimed: 3 }
+  );
+  app.switchTab('betLedger');
+  get('batchFilter').onchange({ target: { value: otherBatch.id } });
+  assert.deepEqual(readSummary(), [2, 3, 1]);
+  get('batchFilter').onchange({ target: { value: 'all' } });
+  assert.deepEqual(readSummary(), [activeSummary[0] + 2, activeSummary[1] + 3, activeSummary[2] + 1]);
+  app.switchTab('ledger');
+  assert.deepEqual(readSummary(), activeSummary);
+  get('winBatchFilter').onchange({ target: { value: otherBatch.id } });
+  assert.deepEqual(readSummary(), [2, 3, 1]);
+  app.switchTab('betLedger');
+  assert.deepEqual(readSummary(), [activeSummary[0] + 2, activeSummary[1] + 3, activeSummary[2] + 1]);
+  app.switchTab('intake');
+  assert.deepEqual(readSummary(), activeSummary);
   console.log('PASS 退单仅删除选中的投注');
   console.log('PASS 多条自动试算开关、右侧原文顺序、确认记录及手动试算');
 } finally {
