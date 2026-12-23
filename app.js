@@ -5787,9 +5787,56 @@ function parseTrailingLotteryPositionAndGroups(value) {
   return Object.keys(position).length||parts.length<3?{incomplete:true,claimed}:{parts,claimed};
 }
 
+function normalizeChatDanDrag(value) {
+  const text = String(value);
+  const bare = /^(体彩(?:排三|排列三)?|排列三|排三|福彩|[福褔体體])\s*[:：]?\s*(\d\s*拖\s*\d{2,9})\s+([一二两三四五六七八九十百\d]+\s*倍)(?=\s*(?:$|合计|总计|共计|共))/;
+  return text.replace(bare, '$1 $2组六各$3')
+    .replace(/((?:\d\s*拖\s*\d+[ \t、，,]*)+)\s*\r?\n[ \t]*(?:都是|均为)打?组六(?:的)?\s*(?:各打|各|打)?\s*(?=[一二两三四五六七八九十百\d])/g, '$1\n组六各');
+}
+
+function isUnpricedGroupDanDrag(text) {
+  return /^(?:(?:福彩|体彩|排列三|排三|[福褔体體排])\s*[:：]?\s*)?\d\s*拖\s*\d+(?:[\s、，,]+\d\s*拖\s*\d+)*\s*(?:都是|均为)?打?组六(?:的)?\s*$/.test(text.trim());
+}
+
+function parseListedStickyBets(value) {
+  const text = normalizeBasicPlayColloquialisms(value).replace(/[沾粘]边(?:赖)?/g, '粘边赖').trim();
+  const header = text.match(/^(福彩体彩|福体|福彩|体彩(?:排三|排列三)?|排列三|排三|[福褔体體排])\s*[:：]?\s*/);
+  const body = text.slice(header?.[0].length || 0);
+  const claimed = extractClaimedAmount(text);
+  const lottery = header?.[1] || '福彩';
+  const playsForRows = [];
+  const groups = body.match(/^粘边赖\s*(组三|组六)\s*\r?\n([0-9]{1,7}(?:\s*[/／、，,]\s*[0-9]{1,7})+)\s*各\s*([一二两三四五六七八九十百\d]+)\s*倍(?:\s*(?:合计|共计|共)\s*\d+(?:\.\d+)?\s*(?:元|米|块)?)?$/);
+  const independent = body.match(/^一码\s*粘边赖\s*(\d(?:[\s/／、，,]+\d)+)\s*((?:(?:组三|组六)\s*[一二两三四五六七八九十百\d]+\s*倍\s*)+)$/);
+  const headed = body.match(/^(组三|组六)\s*粘边赖\s*([一二两三四五六七八九十百\d]+)\s*倍\s*\r?\n((?:胆\s*\d[ \t]*\r?\n)+)[ \t]*\d+\s*[×*xX]\s*\d+\s*[=＝]\s*(\d+(?:\.\d+)?)\s*(?:元|米|块)?$/);
+  if (groups) playsForRows.push({ label: groups[1], times: chineseAmount(groups[3]), picks: groups[2].split(/\s*[/／、，,]\s*/) });
+  if (independent) {
+    for (const [, label, rate] of independent[2].matchAll(/(组三|组六)\s*([一二两三四五六七八九十百\d]+)\s*倍/g)) {
+      playsForRows.push({ label, times: chineseAmount(rate), picks: independent[1].match(/\d/g) });
+    }
+  }
+  if (headed) playsForRows.push({ label: headed[1], times: chineseAmount(headed[2]), picks: headed[3].match(/\d/g) });
+  if (!playsForRows.length) return null;
+  const parts = playsForRows.flatMap(({ label, times, picks }) => picks.map(pick => {
+    const play = label === '组三' ? plays.sticky3 : plays.sticky6;
+    const digits = [...new Set(pick)];
+    return { label, play, digits, times, base: play.baseByCount[digits.length] };
+  }));
+  return { lottery, claimed: headed ? Number(headed[4]) : claimed, parts };
+}
+
 function rewriteStructuredCommonBets(value) {
   const raw=String(value).replace(/\\(?=\s*\r?\n)/g,'').replace(/&#(?:x0?9|x20|9|32);|&nbsp;/gi,' '),text=raw.trim();
   const marker='(福彩体彩|福体|福彩|体彩|排列三|排三|3\\s*[Dd]|[福褔体體排])',amt='([零〇一二两三四五六七八九十百]+|\\d+(?:\\.\\d+)?)\\s*(倍|元|米|块|毛|角)?';
+  const trailingCombo = text.match(/^(\d{3})\s*(福彩|体彩|排三|排列三|[福褔体體排])\s*(一直一组|一单一组)\s*\r?\n(\d{4,10})\s*(福彩|体彩|排三|排列三|[福褔体體排])\s*(组三|组六)\s*([一二两三四五六七八九十百\d]+)\s*倍$/);
+  if (trailingCombo) {
+    const [, single, singleLottery, basic, pool, poolLottery, group, times] = trailingCombo;
+    return { parts: [`${singleLottery}${single}${basic}`, `${poolLottery}${pool}${group}${times}倍`], claimed: '' };
+  }
+  const positionSubtotal = text.match(/^(福彩|体彩|排列三|排三|三[弟地]|[福褔体體排])\s*定位\s*百位?\s*(\d+)\s*十位?\s*(\d+)\s*个位?\s*(\d+)\s*(一直|一单)\s*(\d+(?:\.\d+)?)\s*(?:元|米|块)$/);
+  if (positionSubtotal) {
+    const [, lottery, hundreds, tens, ones, , total] = positionSubtotal;
+    return { parts: [`${lottery}百位${hundreds} 十位${tens} 个位${ones}各2元`], claimed: Number(total) };
+  }
   let m=text.match(new RegExp(`^${marker}\\s*(组三组六|组六组三)\\s*(\\d{3,10})\\s*[,，、]?\\s*各(?:买|打|记)?\\s*${amt}(?:\\s*(?:合计|总计|共计|共)\\s*(\\d+(?:\\.\\d+)?)\\s*(?:元|米|块)?)?$`,'i'));
   if(m)return {parts:[`${m[1]}${m[3]}${m[2]}各${m[4]}${m[5]||''}`],claimed:m[6]==null?'':Number(m[6])};
   m=text.match(new RegExp(`^(\\d{3}(?:[\\s、，,.。/\\-+]+\\d{3})*)\\s*${marker}\\s*(组选|组|直选|直|单)\\s*${amt}\\s*(\\d+)\\s*注\\s*(\\d+(?:\\.\\d+)?)\\s*(元|米|块)$`,'i'));
@@ -6411,10 +6458,26 @@ function parseNamedSinglePositions(value) {
 
 function autoCalculateBet(text, allowCompound = true) {
   const originalText = text;
-  text = normalizeBasicPlayColloquialisms(text);
+  text = normalizeChatDanDrag(normalizeBasicPlayColloquialisms(text));
   text = String(text).replace(/\bP\s*3\b/gi, '排三');
   const sharedDanDrag = parseSharedSingleDanDrag(text);
   if (sharedDanDrag) return sharedDanDrag;
+  const stickyList = parseListedStickyBets(text);
+  if (stickyList) {
+    const factor = lotteryTargets(stickyList.lottery).length;
+    const calculationAmounts = stickyList.parts.map(part => part.base * part.times * factor);
+    return {
+      amount: calculationAmounts.reduce((total, amount) => total + amount, 0), claimed: stickyList.claimed, confident: true,
+      calculationAmounts,
+      reasons: stickyList.parts.map(part => `粘边赖${part.label} 胆${part.digits.join('')}，${part.base}元 × ${part.times}倍`)
+    };
+  }
+  if (isUnpricedGroupDanDrag(text)) {
+    return { amount: '', claimed: '', confident: false, reasons: ['已识别每组号码为组六胆拖。'], needs: ['末行只注明了组六，缺少每组的金额或倍数；请补在「都是打组六的」后。'] };
+  }
+  if (/每组单选单复式/.test(text)) {
+    return { amount: '', claimed: '', confident: false, reasons: ['「单选单复式」同时出现两种写法，无法确认应按直选单式还是直选复式计价。'], needs: ['请将末行明确写为「直选3倍」或「每组直选复式3倍」。'] };
+  }
   const namedPositions = parseNamedSinglePositions(text);
   if (namedPositions) {
     const { positions, stake, claimed, lotteries } = namedPositions;
@@ -7642,7 +7705,21 @@ function settleDanTuoParts(entry, lottery, draw, parts) {
 }
 
 function scanEntryForDraw(entry, lottery, draw) {
-  entry = {...entry, original: normalizeBasicPlayColloquialisms(entry.original || '')};
+  entry = {...entry, original: normalizeChatDanDrag(normalizeBasicPlayColloquialisms(entry.original || ''))};
+  const stickyList = parseListedStickyBets(entry.original);
+  if (stickyList && /^\d{3}$/.test(draw)) {
+    if (!lotteryTargets(stickyList.lottery).includes(lottery)) return [];
+    const distinct = new Set(draw);
+    const wins = [];
+    for (const part of stickyList.parts) {
+      if (distinct.size !== (part.label === '组三' ? 2 : 3)) continue;
+      for (const digit of part.digits.filter(value => distinct.has(value))) {
+        wins.push(makeWinningEntry(entry, lottery, part.play.name, `胆${digit}`, part.base * part.times, part.play.prize / part.base, wins.length));
+      }
+    }
+    return wins;
+  }
+  if (isUnpricedGroupDanDrag(entry.original) || /每组单选单复式/.test(entry.original)) return [];
   const sharedDanDrag = parseSharedSingleDanDrag(entry.original);
   if (sharedDanDrag && /^\d{3}$/.test(draw)) {
     return settleDanTuoParts(entry, lottery, draw, sharedDanDrag.danTuoParts);
