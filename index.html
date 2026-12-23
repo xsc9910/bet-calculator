@@ -95,7 +95,7 @@
             </div>
             <div class="manual-entry auto-manual-entry">
               <label>人工金额
-                <input id="autoManualBetAmount" type="number" inputmode="decimal" min="0" step="0.01" placeholder="选填">
+                <input id="autoManualBetAmount" type="text" inputmode="decimal" autocomplete="off" placeholder="选填">
               </label>
               <button id="autoManualRecordBet" type="button">按人工金额录入</button>
             </div>
@@ -103,7 +103,7 @@
           <div id="manualEntryPanel" class="entry-mode-panel hidden">
             <div class="manual-entry">
               <label>金额
-                <input id="manualBetAmount" type="number" min="0" step="0.01" placeholder="请输入金额">
+                <input id="manualBetAmount" type="text" inputmode="decimal" autocomplete="off" placeholder="请输入金额">
               </label>
               <button id="manualRecordBet" type="button">确认录入</button>
             </div>
@@ -382,7 +382,7 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script src="startup-diagnostics.js?v=20261203-ios-diagnostics"></script>
-<script src="app.js?v=20261222-auto-manual-amount"></script>
+<script src="app.js?v=20261222-clean-manual-amount"></script>
 <script src="mobile-nav.js?v=20261203-ios-diagnostics"></script>
 </body>
 </html>

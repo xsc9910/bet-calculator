@@ -189,10 +189,19 @@ try {
   pasteSingle('福直不详，合计20元');
   const manualOverride = get('autoManualBetAmount');
   const countBeforeManual = app.entries().length;
+  for (const [pasted, cleaned] of [['合计20.4', '20.4'], [' 共 ２０ 元。 ', '20'], ['¥1,200.50', '1200.50'], [' 12. ', '12.']]) {
+    manualOverride.value = pasted;
+    manualOverride.oninput({ inputType: 'insertFromPaste' });
+    assert.equal(manualOverride.value, cleaned);
+  }
+  manualOverride.value = '直20组15';
+  manualOverride.oninput({ inputType: 'insertFromPaste' });
+  get('autoManualRecordBet').onclick();
+  assert.equal(app.entries().length, countBeforeManual);
   manualOverride.value = '-1';
   get('autoManualRecordBet').onclick();
   assert.equal(app.entries().length, countBeforeManual);
-  manualOverride.value = '12.5';
+  manualOverride.value = '合计 12.5 元';
   get('autoManualRecordBet').onclick();
   get('autoManualRecordBet').onclick();
   assert.equal(app.entries().length, countBeforeManual + 1);
@@ -204,7 +213,7 @@ try {
   assert.equal(manualOverride.value, '');
   get('manualEntryTab').onclick();
   singleInput.value = '人工原文';
-  get('manualBetAmount').value = '9';
+  get('manualBetAmount').value = '共 9 米';
   get('manualRecordBet').onclick();
   assert.deepEqual([app.entries().at(-1).amount, app.entries().at(-1).manual], [9, true]);
   console.log('PASS 退单仅删除选中的投注');

@@ -9539,13 +9539,30 @@ if ($('newBatchForm')) $('newBatchForm').onsubmit = event => {
   render();
   toast(`已新建并切换到${name}`);
 };
+function cleanManualBetAmount(value) {
+  const text = value.normalize('NFKC').trim();
+  if (!text) return '';
+  const amounts = text.match(/[-−]?[ \t]*(?:\d{1,3}(?:,\d{3})+(?:\.\d*)?|\d+(?:\.\d*)?|\.\d+)/g);
+  if (amounts?.length !== 1) return null;
+  return amounts[0].replace(/[,\s]/g, '').replace('−', '-');
+}
+
+for (const id of ['autoManualBetAmount', 'manualBetAmount']) {
+  const input = $(id);
+  input.oninput = event => {
+    if (event?.isComposing) return;
+    const amount = cleanManualBetAmount(input.value);
+    if (amount !== null && amount !== input.value) input.value = amount;
+  };
+}
+
 function recordManualBet({ fromAuto = false } = {}) {
   const amountInput = $(fromAuto ? 'autoManualBetAmount' : 'manualBetAmount');
   const original = $('rawBetText').value.trim();
-  const amountRaw = amountInput.value.trim();
+  const amountRaw = cleanManualBetAmount(amountInput.value);
   const amount = Number(amountRaw);
   if (!original) { toast('请先填写投注原文'); return; }
-  if (amountRaw === '' || !Number.isFinite(amount) || amount < 0) { toast('请填写正确的人工计算金额'); return; }
+  if (amountRaw === null || amountRaw === '' || !Number.isFinite(amount) || amount < 0) { toast('请填写一个有效的人工金额'); return; }
 
   if (fromAuto && lastAutoRecordedText === original && lastAutoRecordedVersion === rawInputVersion) {
     toast('本条已记录');
