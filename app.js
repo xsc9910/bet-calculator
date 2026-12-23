@@ -6401,6 +6401,7 @@ function normalizeStandaloneGroupAmount(text) {
 
 function normalizeBasicPlayColloquialisms(text) {
   return normalizeBasicMultipliers(normalizeStandaloneGroupAmount(normalizeWelfare3DMarker(text))
+    .replace(/每组[ \t]*单选[ \t]*单复式/g, '转圈各')
     .replace(/([零〇一二两三四五六七八九十百\d]+)\s*值(?=\s*(?:俩|两|[零〇一二三四五六七八九十百\d]+)?\s*(?:组|选|倍|$))/g, '$1直')
     .replace(/([零〇一二两三四五六七八九十百\d]+[ \t]*(?:直选|直|单)[ \t]*[零〇一二两三四五六七八九十百\d]+[ \t]*)徂/g, '$1组')
     .replace(/((?<!\d)[1一][ \t]*(?:直|单)[ \t]*[1一][ \t]*组)[ \t]*(?:\r?\n[ \t]*)?(\d+(?:\.\d+)?[ \t]*(?:元|米|块)?)(?:[ \t]*[.。；;，,])?(?=[ \t]*\r?$)(?!(?:[ \t]*\r?\n)+[ \t]*\d{3}(?!\d))/gm, '$1 合计$2')
@@ -6474,9 +6475,6 @@ function autoCalculateBet(text, allowCompound = true) {
   }
   if (isUnpricedGroupDanDrag(text)) {
     return { amount: '', claimed: '', confident: false, reasons: ['已识别每组号码为组六胆拖。'], needs: ['末行只注明了组六，缺少每组的金额或倍数；请补在「都是打组六的」后。'] };
-  }
-  if (/每组单选单复式/.test(text)) {
-    return { amount: '', claimed: '', confident: false, reasons: ['「单选单复式」同时出现两种写法，无法确认应按直选单式还是直选复式计价。'], needs: ['请将末行明确写为「直选3倍」或「每组直选复式3倍」。'] };
   }
   const namedPositions = parseNamedSinglePositions(text);
   if (namedPositions) {
@@ -7719,7 +7717,7 @@ function scanEntryForDraw(entry, lottery, draw) {
     }
     return wins;
   }
-  if (isUnpricedGroupDanDrag(entry.original) || /每组单选单复式/.test(entry.original)) return [];
+  if (isUnpricedGroupDanDrag(entry.original)) return [];
   const sharedDanDrag = parseSharedSingleDanDrag(entry.original);
   if (sharedDanDrag && /^\d{3}$/.test(draw)) {
     return settleDanTuoParts(entry, lottery, draw, sharedDanDrag.danTuoParts);

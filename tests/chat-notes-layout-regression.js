@@ -28,10 +28,10 @@ assert.deepEqual(chunks.map(chunk => chunk.body), samples);
 const results = chunks.map(chunk => app.autoCalculateBet(chunk.body));
 assert.deepEqual(results.map(result => [result.amount, result.claimed, result.confident]), [
   [30, 30, true], [340, 340, true], [14, '', true], [16, 16, true],
-  ['', '', false], [504, '', true], [576, 576, true], ['', '', false]
+  ['', '', false], [504, '', true], [576, 576, true], [72, '', true]
 ]);
 assert.match(results[4].needs[0], /缺少每组的金额或倍数/);
-assert.match(results[7].reasons[0], /无法确认应按直选单式还是直选复式/);
+
 assert.equal(app.autoCalculateBet(samples[4] + '各10米').amount, 70);
 
 for (const [index, lottery, draw, expectedStakes] of [
@@ -39,7 +39,8 @@ for (const [index, lottery, draw, expectedStakes] of [
   [1, '福彩', '069', [170, 170, 170]], [2, '福彩', '246', [10]],
   [3, '福彩', '430', [2]], [4, '福彩', '702', []],
   [5, '体彩', '123', [216, 216]], [5, '体彩', '113', [36, 36]],
-  [6, '福彩', '789', [288, 288]], [7, '福彩', '039', []]
+  [6, '福彩', '789', [288, 288]], [7, '福彩', '039', [6]], [7, '福彩', '930', [6]],
+  [7, '福彩', '643', [6]], [7, '福彩', '123', []], [7, '体彩', '930', []]
 ]) {
   const entry = { id: 'chat-notes', original: chunks[index].body, amount: results[index].amount };
   assert.deepEqual(app.scanEntryForDraw(entry, lottery, draw).map(win => win.stake), expectedStakes);
