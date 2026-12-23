@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#f7f8f4">
   <title>投注计算台</title>
-  <link rel="stylesheet" href="styles.css?v=20261222-preview-search-clear">
+  <link rel="stylesheet" href="styles.css?v=20261222-auto-manual-amount">
   <link rel="stylesheet" href="mobile.css?v=20261203-mobile-nav">
 </head>
 <body>
@@ -92,6 +92,12 @@
                 <span>原金额 <strong id="claimedAmountDisplay">--</strong></span>
                 <span>计算金额 <strong id="calculatedAmountDisplay">--</strong></span>
               </div>
+            </div>
+            <div class="manual-entry auto-manual-entry">
+              <label>人工金额
+                <input id="autoManualBetAmount" type="number" inputmode="decimal" min="0" step="0.01" placeholder="选填">
+              </label>
+              <button id="autoManualRecordBet" type="button">按人工金额录入</button>
             </div>
           </div>
           <div id="manualEntryPanel" class="entry-mode-panel hidden">
@@ -376,7 +382,7 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script src="startup-diagnostics.js?v=20261203-ios-diagnostics"></script>
-<script src="app.js?v=20261222-preview-search-clear"></script>
+<script src="app.js?v=20261222-auto-manual-amount"></script>
 <script src="mobile-nav.js?v=20261203-ios-diagnostics"></script>
 </body>
 </html>

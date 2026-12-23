@@ -9410,6 +9410,7 @@ let pasteCalcTimer;
 let pastePending = false;
 $('rawBetText').oninput = event => {
   rawInputVersion += 1;
+  $('autoManualBetAmount').value = '';
   updateActualInputNoteCount();
   if (currentEntryMode !== 'auto') return;
   clearTimeout(autoCalcTimer);
@@ -9538,12 +9539,24 @@ if ($('newBatchForm')) $('newBatchForm').onsubmit = event => {
   render();
   toast(`已新建并切换到${name}`);
 };
-$('manualRecordBet').onclick = () => {
+function recordManualBet({ fromAuto = false } = {}) {
+  const amountInput = $(fromAuto ? 'autoManualBetAmount' : 'manualBetAmount');
   const original = $('rawBetText').value.trim();
-  const amountRaw = $('manualBetAmount').value.trim();
+  const amountRaw = amountInput.value.trim();
   const amount = Number(amountRaw);
   if (!original) { toast('请先填写投注原文'); return; }
   if (amountRaw === '' || !Number.isFinite(amount) || amount < 0) { toast('请填写正确的人工计算金额'); return; }
+
+  if (fromAuto && lastAutoRecordedText === original && lastAutoRecordedVersion === rawInputVersion) {
+    toast('本条已记录');
+    return;
+  }
+  if (fromAuto) {
+    clearTimeout(autoCalcTimer);
+    clearTimeout(pasteCalcTimer);
+    pastePending = false;
+  }
+  const claimed = fromAuto ? autoCalculateBet(original).claimed : '';
 
   betEntries.push({
     id: `bet-manual-${Date.now()}-${betEntries.length}`,
@@ -9551,17 +9564,17 @@ $('manualRecordBet').onclick = () => {
     original,
     amount,
     noteCount: calculateActualNoteCount(original),
-    claimed: '',
+    claimed,
     lotteries: lotteryTargets(original),
     batchId: activeBetBatchId,
     createdAt: new Date().toISOString(),
     manual: true
   });
   lastAutoRecordedText = original;
-  lastAutoRecordedVersion = -1;
+  lastAutoRecordedVersion = fromAuto ? rawInputVersion : -1;
   saveBetEntries();
   $('calculatedBetAmount').value = amount;
-  $('claimedBetAmount').value = '';
+  $('claimedBetAmount').value = claimed;
   setPlainParseDetails(`已人工录入\n识别彩票：${lotteryTargets(original).join(' + ')}\n人工计算金额：${money(amount)}元`);
   updateBetCheck();
   render();
@@ -9573,21 +9586,24 @@ $('manualRecordBet').onclick = () => {
   autoClearInputTimer = setTimeout(() => {
     if (rawInputVersion !== recordedVersion || $('rawBetText').value.trim() !== recordedText) return;
     $('rawBetText').value = '';
-    $('manualBetAmount').value = '';
+    amountInput.value = '';
     $('calculatedBetAmount').value = '';
     $('claimedBetAmount').value = '';
     setPlainParseDetails('尚未试算');
     lastAutoRecordedText = '';
     updateBetCheck();
     $('actualNoteCountDisplay').textContent = calculateActualNoteCount(recordedText) ?? '--';
-  }, 1000);
-};
+  }, fromAuto ? ENTRY_CLEAR_DELAY_MS : 1000);
+}
+$('manualRecordBet').onclick = () => recordManualBet();
+$('autoManualRecordBet').onclick = () => recordManualBet({ fromAuto: true });
 $('clearBetInput').onclick = () => {
   rawInputVersion += 1;
   clearTimeout(autoClearInputTimer);
   clearTimeout(pasteCalcTimer);
   pastePending = false;
   $('rawBetText').value = ''; $('calculatedBetAmount').value = ''; $('claimedBetAmount').value = '';
+  $('autoManualBetAmount').value = '';
   $('manualBetAmount').value = '';
   setPlainParseDetails('尚未试算'); updateBetCheck();
 };

@@ -185,6 +185,28 @@ try {
   pasteSingle('\n备注');
   assert.equal(singleInput.value, '福333直3元合计9元\n备注');
   assert.equal(app.entries().length, countBeforeMismatch);
+  get('clearBetInput').onclick();
+  pasteSingle('福直不详，合计20元');
+  const manualOverride = get('autoManualBetAmount');
+  const countBeforeManual = app.entries().length;
+  manualOverride.value = '-1';
+  get('autoManualRecordBet').onclick();
+  assert.equal(app.entries().length, countBeforeManual);
+  manualOverride.value = '12.5';
+  get('autoManualRecordBet').onclick();
+  get('autoManualRecordBet').onclick();
+  assert.equal(app.entries().length, countBeforeManual + 1);
+  const manualEntry = app.entries().at(-1);
+  assert.deepEqual([manualEntry.original, manualEntry.amount, manualEntry.claimed, manualEntry.manual],
+    ['福直不详，合计20元', 12.5, 20, true]);
+  pasteSingle('福555直2元');
+  assert.equal(app.entries().at(-1).original, '福555直2元');
+  assert.equal(manualOverride.value, '');
+  get('manualEntryTab').onclick();
+  singleInput.value = '人工原文';
+  get('manualBetAmount').value = '9';
+  get('manualRecordBet').onclick();
+  assert.deepEqual([app.entries().at(-1).amount, app.entries().at(-1).manual], [9, true]);
   console.log('PASS 退单仅删除选中的投注');
   console.log('PASS 多条自动试算开关、右侧原文顺序、确认记录及手动试算');
 } finally {
