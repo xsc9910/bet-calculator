@@ -92,6 +92,12 @@ assert.deepEqual([api.autoCalculateBet(spans).amount,api.autoCalculateBet(spans)
 assert.ok(api.scanEntryForDraw({id:'t',original:spans,amount:20},'福彩','056').some(w=>w.stake===10));
 assert.equal(api.autoCalculateBet('福胆1全拖023456789一倍\n福胆5全拖012346789一倍\n福胆9全拖012345678一倍').confident,false);
 console.log('PASS prefixed dantuo and shared spans');
+const seven='福\n722 727 787 788 922 929 988 989\n直1米组2米合计24\n福\n200 202 232 233 242 244 272 277 800 808 833 838 844 848 877 878\n直组1米合计24\n福\n232 233 833 883\n直1米组2米合计12\n福\n343 344 363 366 544 545 565 566 744 747 766 767 900 909 944 949 966 969\n直1米组1米合计18*2=36\n福\n900 909 966 969\n直1米组2米合计12\n福\n117 177 337 377 557 577 779 799\n直1米组2米合计24\n福豹子1米合计10\n合计10+24+12+36+12+24+24=142';
+const sevenResult=api.autoCalculateBet(seven);
+assert.deepEqual([sevenResult.amount,sevenResult.claimed],[150,142]);
+assert.deepEqual(sevenResult.calculationAmounts,[24,32,12,36,12,24,10]);
+assert.ok(api.scanEntryForDraw({id:'t',original:seven,amount:150},'福彩','777').some(w=>w.stake===10));
+console.log('PASS repeated basic and leopard totals');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
