@@ -6409,6 +6409,7 @@ function normalizeStandaloneGroupAmount(text) {
 }
 
 function normalizeBasicPlayColloquialisms(text) {
+  text = String(text || '').replace(/^(福彩|福|体彩|体|排三|排列三)\s*(\d{3})\s*直选\s*(?:复式|复试)\s*([一二两三四五六七八九十\d]+)倍\s*((?:合计|总计|共计|共)\s*\d+(?:\.\d+)?(?:元|米|块)?)?\s*$/gm, (all,lottery,digits,times,total)=>new Set(digits).size===3?`${lottery}${digits}转圈直${times}倍${total||''}`:all);
   text = String(text || '').replace(/^\s*((?:福彩|福|体彩|体|排三|排列三)?\s*\d+\s*拖\s*\d+\s*组六\s*)(\d+(?:\.\d+)?)\s*$/gm, '$1$2元');
   text = String(text || '').replace(/^\s*((?:百|十|个)位?\s*\d+\s*(?:百|十|个)位?\s*\d+\s*(?:百|十|个)位?\s*\d+)\s*合\s*(\d+(?:\.\d+)?)\s*[,，]?\s*(福彩|福|体彩|体|排三|排列三)\s*(\d+\.\d+)\s*$/g, '$3 $1 $4元 合计$2');
   text = String(text || '').replace(/^\s*(福彩|福|体彩|体|排三|排列三)\s*[,，:：]?\s*组三\s*[,，:：]?\s*(\d+(?:\.\d+)?)\s*(元|米|块)?\s*$/gm, '$1组三全包$2元');
@@ -6516,10 +6517,16 @@ function parseRepeatedDirectGroupRows(text) {
   for(const line of lines){const total=line.match(/^(?:合计|总计|共计|共)\s*(\d+(?:\.\d+)?)(?:元|米|块)?$/);if(total){claimed=Number(total[1]);continue;}const m=line.match(/^(\d{3})\s*[/／]\s*([一二两三四五六七八九十\d]+)\s*(?:单|直)\s*([一二两三四五六七八九十\d]+)\s*组$/);if(!m)return null;rows.push({number:m[1],direct:chineseAmount(m[2])*2,group:chineseAmount(m[3])*2});}
   return rows.length?{lottery:head[1],rows,claimed}:null;
 }
+function parseSharedSpanRows(text) {
+  const m=String(text||'').trim().match(/^(3\s*D|福彩|福|体彩|体|排三|排列三)\s*((?:跨\s*\d\s*[+＋、，,\s]+)*跨\s*\d)\s*[,，。]?\s*各\s*(\d+(?:\.\d+)?)\s*(元|米|块|倍)\s*(?:(?:合计|共计|总计|共)\s*(\d+(?:\.\d+)?)\s*(?:元|米|块)?)?\s*[。.]?$/i);
+  if(!m)return null;return {lottery:m[1],digits:[...m[2].matchAll(/跨\s*(\d)/g)].map(x=>Number(x[1])),stake:Number(m[3])*(m[4]==='倍'?10:1),claimed:m[5]==null?'':Number(m[5])};
+}
 function autoCalculateBet(text, allowCompound = true) {
   const originalText = text;
   text = normalizeChatDanDrag(normalizeBasicPlayColloquialisms(text));
   text = String(text).replace(/\bP\s*3\b/gi, '排三');
+  const spanRows=parseSharedSpanRows(text);
+  if(spanRows)return {amount:Number((spanRows.digits.length*spanRows.stake*lotteryTargets(spanRows.lottery).length).toFixed(2)),claimed:spanRows.claimed,confident:true,reasons:[`跨度${spanRows.digits.join('、')}各${spanRows.stake}元`]};
   const repeatedRows=parseRepeatedDirectGroupRows(text);
   if(repeatedRows)return {amount:Number((repeatedRows.rows.reduce((s,r)=>s+r.direct+r.group,0)*lotteryTargets(repeatedRows.lottery).length).toFixed(2)),claimed:repeatedRows.claimed,confident:true,reasons:repeatedRows.rows.map(r=>`${r.number}直${r.direct}元组${r.group}元`)};
   const inlinePools=parseInlineBasicAndGroupPools(text);
@@ -7789,6 +7796,8 @@ function settleDanTuoParts(entry, lottery, draw, parts) {
 
 function scanEntryForDraw(entry, lottery, draw) {
   entry = {...entry, original: normalizeChatDanDrag(normalizeBasicPlayColloquialisms(entry.original || ''))};
+  const spanRows=parseSharedSpanRows(entry.original);
+  if(spanRows && /^\d{3}$/.test(draw)){if(!lotteryTargets(spanRows.lottery).includes(lottery))return [];const n=[...draw].map(Number),span=Math.max(...n)-Math.min(...n);return spanRows.digits.filter(x=>x===span).map((x,i)=>makeWinningEntry(entry,lottery,plays.span.name,String(x),spanRows.stake,plays.span.prizes[x]/plays.span.base,i));}
   const repeatedRows=parseRepeatedDirectGroupRows(entry.original);
   if(repeatedRows&&/^\d{3}$/.test(draw)){if(!lotteryTargets(repeatedRows.lottery).includes(lottery))return [];const wins=[],set=new Set(draw),sorted=[...draw].sort().join('');for(const r of repeatedRows.rows){if(r.number===draw)wins.push(makeWinningEntry(entry,lottery,plays.direct.name,r.number,r.direct,plays.direct.prize/plays.direct.base,wins.length));if(set.size>1&&[...r.number].sort().join('')===sorted){const p=set.size===2?plays.group3:plays.group6;wins.push(makeWinningEntry(entry,lottery,p.name,r.number,r.group,p.prize/p.base,wins.length));}}return wins;}
   const inlinePools=parseInlineBasicAndGroupPools(entry.original);
