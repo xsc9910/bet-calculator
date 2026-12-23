@@ -6457,10 +6457,42 @@ function parseNamedSinglePositions(value) {
   return { positions, stake, claimed, lotteries: lotteryTargets(text) };
 }
 
+function parseCombinedCircleShorthand(value) {
+  const text = normalizeWelfare3DMarker(value);
+  const match = text.match(/^\s*(福彩体彩|福体|福彩|体彩|排列三|排三|[福褔体體排])?\s*[:：]?\s*(\d{2,10}(?:[\s、，,.。/+＋;；-]+\d{2,10})*)\s*(?:组三\s*组六|组六\s*组三)\s*(?:直选|直)\s*各?\s*([一二两三四五六七八九十百]+|\d+(?:\.\d+)?)\s*倍(?:\s*(?:合计|总计|共计|共)\s*[:：]?\s*(\d+(?:\.\d+)?)\s*(?:米|元|块)?)?\s*[。.]?\s*$/);
+  if (!match) return null;
+  const times = chineseAmount(match[3]);
+  const pools = match[2].match(/\d{2,10}/g);
+  const rows = pools.flatMap(pool => {
+    const digits = [...new Set(pool)];
+    return [plays.circle3, plays.circle6]
+      .filter(play => play.baseBySize[digits.length])
+      .map(play => ({ play, digits, base: play.baseBySize[digits.length] }));
+  });
+  return { rows, times, lotteries: lotteryTargets(match[1] || '福彩'),
+    claimed: match[4] == null ? '' : Number(match[4]) };
+}
+
 function autoCalculateBet(text, allowCompound = true) {
   const originalText = text;
   text = normalizeChatDanDrag(normalizeBasicPlayColloquialisms(text));
   text = String(text).replace(/\bP\s*3\b/gi, '排三');
+  const combinedCircle = parseCombinedCircleShorthand(text);
+  if (combinedCircle) {
+    const { rows, times, lotteries, claimed } = combinedCircle;
+    if (!rows.length || !(times > 0)) return {
+      amount: '', claimed, confident: false,
+      reasons: ['转圈号码或倍数无效。'],
+      needs: ['转圈组三至少需要两个不同数字，转圈组六至少需要三个不同数字，倍数须大于零。']
+    };
+    const calculationAmounts = rows.map(row => Number((row.base * times * lotteries.length).toFixed(2)));
+    return {
+      amount: Number(calculationAmounts.reduce((total, amount) => total + amount, 0).toFixed(2)),
+      claimed, confident: true, calculationAmounts,
+      reasons: rows.map(({ play, digits, base }) =>
+        `${digits.join('')} ${play.name}，${base}元 × ${times}倍${lotteries.length === 2 ? '，福彩体彩各算一次' : ''}`)
+    };
+  }
   const sharedDanDrag = parseSharedSingleDanDrag(text);
   if (sharedDanDrag) return sharedDanDrag;
   const stickyList = parseListedStickyBets(text);
@@ -7704,6 +7736,15 @@ function settleDanTuoParts(entry, lottery, draw, parts) {
 
 function scanEntryForDraw(entry, lottery, draw) {
   entry = {...entry, original: normalizeChatDanDrag(normalizeBasicPlayColloquialisms(entry.original || ''))};
+  const combinedCircle = parseCombinedCircleShorthand(entry.original);
+  if (combinedCircle && /^\d{3}$/.test(draw)) {
+    if (!combinedCircle.lotteries.includes(lottery) || !(combinedCircle.times > 0)) return [];
+    const digits = [...new Set(draw)];
+    return combinedCircle.rows
+      .filter(row => digits.length === (row.play === plays.circle3 ? 2 : 3) && digits.every(digit => row.digits.includes(digit)))
+      .map((row, index) => makeWinningEntry(entry, lottery, row.play.name, row.digits.join(''),
+        row.base * combinedCircle.times, row.play.prize / row.base, index));
+  }
   const stickyList = parseListedStickyBets(entry.original);
   if (stickyList && /^\d{3}$/.test(draw)) {
     if (!lotteryTargets(stickyList.lottery).includes(lottery)) return [];
