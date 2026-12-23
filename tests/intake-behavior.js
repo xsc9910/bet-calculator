@@ -24,7 +24,7 @@ global.setTimeout = callback => { callback(); return 0; };
 try {
   let confirmRefund = false;
   const app = Function('localStorage', 'document', 'confirm', 'navigator',
-    `${source}; return { entries: () => betEntries, preview: () => multiPreview, split: splitMultiBetMessages, switchTab, createBetBatch };`
+    `${source}; return { entries: () => betEntries, preview: () => multiPreview, split: splitMultiBetMessages, switchTab, createBetBatch, submitCurrentBetFromCtrl };`
   )(localStorageMock, documentMock, () => confirmRefund, { clipboard: { writeText() {} } });
 
   assert.deepEqual(app.split('福111直1元\n体222直2元\n福333直3元').map(row=>row.body), ['福111直1元','体222直2元','福333直3元']);
@@ -202,8 +202,8 @@ try {
   get('autoManualRecordBet').onclick();
   assert.equal(app.entries().length, countBeforeManual);
   manualOverride.value = '合计 12.5 元';
-  get('autoManualRecordBet').onclick();
-  get('autoManualRecordBet').onclick();
+  app.submitCurrentBetFromCtrl();
+  app.submitCurrentBetFromCtrl();
   assert.equal(app.entries().length, countBeforeManual + 1);
   const manualEntry = app.entries().at(-1);
   assert.deepEqual([manualEntry.original, manualEntry.amount, manualEntry.claimed, manualEntry.manual],

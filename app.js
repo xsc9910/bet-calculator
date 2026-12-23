@@ -9458,6 +9458,10 @@ function submitCurrentBetFromCtrl() {
     return;
   }
   if (currentEntryMode !== 'auto') return;
+  if ($('autoManualBetAmount').value.trim()) {
+    recordManualBet({ fromAuto: true });
+    return;
+  }
   const text = $('rawBetText').value.trim();
   if (!text) { toast('请先填写投注原文'); return; }
   runAutoBetCalculation({ record: true, allowMismatch: true });
