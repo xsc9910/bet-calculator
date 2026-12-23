@@ -185,8 +185,19 @@ try {
   pasteSingle('\n备注');
   assert.equal(singleInput.value, '福333直3元合计9元\n备注');
   assert.equal(app.entries().length, countBeforeMismatch);
+  const autoManualEntry = get('autoManualEntry');
+  let amountRowHidden = true;
+  autoManualEntry.classList.add = name => { if (name === 'hidden') amountRowHidden = true; };
+  autoManualEntry.classList.toggle = (name, hide) => { if (name === 'hidden') amountRowHidden = hide; };
+  get('clearBetInput').onclick();
+  assert.equal(amountRowHidden, true);
+  pasteSingle('福444直2元');
+  assert.equal(amountRowHidden, true);
+  pasteSingle('福333直3元合计9元');
+  assert.equal(amountRowHidden, true);
   get('clearBetInput').onclick();
   pasteSingle('福直不详，合计20元');
+  assert.equal(amountRowHidden, false);
   const manualOverride = get('autoManualBetAmount');
   const countBeforeManual = app.entries().length;
   for (const [pasted, cleaned] of [['合计20.4', '20.4'], [' 共 ２０ 元。 ', '20'], ['¥1,200.50', '1200.50'], [' 12. ', '12.']]) {
@@ -205,6 +216,7 @@ try {
   get('autoManualRecordBet').onclick();
   get('autoManualRecordBet').onclick();
   assert.equal(app.entries().length, countBeforeManual + 1);
+  assert.equal(amountRowHidden, true);
   const manualEntry = app.entries().at(-1);
   assert.deepEqual([manualEntry.original, manualEntry.amount, manualEntry.claimed, manualEntry.manual],
     ['福直不详，合计20元', 12.5, 20, true]);

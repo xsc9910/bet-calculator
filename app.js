@@ -8887,12 +8887,14 @@ function appendCurrentBetRecord({ clearAfter = false, automatic = false } = {}) 
 }
 
 function setPlainParseDetails(text) {
+  $('autoManualEntry').classList.add('hidden');
   const details = $('parseDetails');
   details.closest('.parse-box')?.classList.remove('needs-attention');
   details.textContent = text;
 }
 
 function renderBetParseDetails(result, detectedLotteries, recordMessage = '') {
+  $('autoManualEntry').classList.toggle('hidden', result.confident && result.amount !== '');
   const details = $('parseDetails');
   const box = details.closest('.parse-box');
   box?.classList.toggle('needs-attention', !result.confident);
@@ -9394,7 +9396,7 @@ function setEntryMode(mode) {
   multiPastePending = false;
   renderBetPreview();
   if (multiple && $('multiAutoMode').checked && $('multiBetText').value.trim() && !multiPreview.length) previewMultiBets();
-  if (automatic && $('autoMode').checked && $('rawBetText').value.trim()) runAutoBetCalculation({ record: false });
+  if (automatic && $('rawBetText').value.trim()) runAutoBetCalculation({ record: false });
 }
 $('autoEntryTab').onclick = () => setEntryMode('auto');
 $('manualEntryTab').onclick = () => setEntryMode('manual');
@@ -9410,6 +9412,7 @@ let pasteCalcTimer;
 let pastePending = false;
 $('rawBetText').oninput = event => {
   rawInputVersion += 1;
+  $('autoManualEntry').classList.add('hidden');
   $('autoManualBetAmount').value = '';
   updateActualInputNoteCount();
   if (currentEntryMode !== 'auto') return;
