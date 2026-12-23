@@ -6508,10 +6508,20 @@ function parseInlineBasicAndGroupPools(text) {
   if(!m)return null;
   return {lottery:m[1],numbers:m[2].match(/\d{3}/g),direct:chineseAmount(m[3])*2,group:chineseAmount(m[4])*2,basicClaim:Number(m[5]),pools:m[6].match(/\d{4,10}/g),six:Number(m[7]),three:Number(m[8]),groupClaim:Number(m[9]),claimed:Number(m[10])};
 }
+function parseRepeatedDirectGroupRows(text) {
+  const lines=String(text||'').trim().split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  const head=lines.shift()?.match(/^(福彩|福|体彩|体|排列三|排三|3D)$/i);
+  if(!head||lines.length<2)return null;
+  const rows=[];let claimed='';
+  for(const line of lines){const total=line.match(/^(?:合计|总计|共计|共)\s*(\d+(?:\.\d+)?)(?:元|米|块)?$/);if(total){claimed=Number(total[1]);continue;}const m=line.match(/^(\d{3})\s*[/／]\s*([一二两三四五六七八九十\d]+)\s*(?:单|直)\s*([一二两三四五六七八九十\d]+)\s*组$/);if(!m)return null;rows.push({number:m[1],direct:chineseAmount(m[2])*2,group:chineseAmount(m[3])*2});}
+  return rows.length?{lottery:head[1],rows,claimed}:null;
+}
 function autoCalculateBet(text, allowCompound = true) {
   const originalText = text;
   text = normalizeChatDanDrag(normalizeBasicPlayColloquialisms(text));
   text = String(text).replace(/\bP\s*3\b/gi, '排三');
+  const repeatedRows=parseRepeatedDirectGroupRows(text);
+  if(repeatedRows)return {amount:Number((repeatedRows.rows.reduce((s,r)=>s+r.direct+r.group,0)*lotteryTargets(repeatedRows.lottery).length).toFixed(2)),claimed:repeatedRows.claimed,confident:true,reasons:repeatedRows.rows.map(r=>`${r.number}直${r.direct}元组${r.group}元`)};
   const inlinePools=parseInlineBasicAndGroupPools(text);
   if(inlinePools){const a=inlinePools.numbers.length*(inlinePools.direct+inlinePools.group),b=inlinePools.pools.length*(inlinePools.six+inlinePools.three);if(a!==inlinePools.basicClaim||b!==inlinePools.groupClaim)return {amount:'',claimed:inlinePools.claimed,confident:false,reasons:['分段小计与号码和金额不符'],needs:['请核对每段小计。']};return {amount:Number((a+b).toFixed(2)),claimed:inlinePools.claimed,confident:true,reasons:[`${inlinePools.numbers.length}注直组共${a}元`,`${inlinePools.pools.length}组号码组六各${inlinePools.six}元、组三各${inlinePools.three}元，共${b}元`]};}
   const positionRows=parseOnePositionRows(text);
@@ -7779,6 +7789,8 @@ function settleDanTuoParts(entry, lottery, draw, parts) {
 
 function scanEntryForDraw(entry, lottery, draw) {
   entry = {...entry, original: normalizeChatDanDrag(normalizeBasicPlayColloquialisms(entry.original || ''))};
+  const repeatedRows=parseRepeatedDirectGroupRows(entry.original);
+  if(repeatedRows&&/^\d{3}$/.test(draw)){if(!lotteryTargets(repeatedRows.lottery).includes(lottery))return [];const wins=[],set=new Set(draw),sorted=[...draw].sort().join('');for(const r of repeatedRows.rows){if(r.number===draw)wins.push(makeWinningEntry(entry,lottery,plays.direct.name,r.number,r.direct,plays.direct.prize/plays.direct.base,wins.length));if(set.size>1&&[...r.number].sort().join('')===sorted){const p=set.size===2?plays.group3:plays.group6;wins.push(makeWinningEntry(entry,lottery,p.name,r.number,r.group,p.prize/p.base,wins.length));}}return wins;}
   const inlinePools=parseInlineBasicAndGroupPools(entry.original);
   if(inlinePools && /^\d{3}$/.test(draw)){
     if(!lotteryTargets(inlinePools.lottery).includes(lottery)||inlinePools.numbers.length*(inlinePools.direct+inlinePools.group)!==inlinePools.basicClaim||inlinePools.pools.length*(inlinePools.six+inlinePools.three)!==inlinePools.groupClaim)return [];

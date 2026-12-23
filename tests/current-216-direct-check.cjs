@@ -81,4 +81,9 @@ const inlineWins=api.scanEntryForDraw({id:'t',original:inline,amount:328},'福�
 assert.ok(inlineWins.some(w=>w.stake===4));assert.ok(inlineWins.some(w=>w.stake===20));
 assert.equal(api.scanEntryForDraw({id:'t',original:inline,amount:328},'体彩','353').length,0);
 console.log('PASS inline basic and group pools');
+const sport='体\n743/3单2组\n701/3单2组\n706/3单2组\n716/3单2组';
+assert.equal(api.autoCalculateBet(sport).amount,40);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:sport,amount:40},'体彩','743').map(w=>w.stake),[6,4]);
+assert.equal(api.scanEntryForDraw({id:'t',original:sport,amount:40},'福彩','743').length,0);
+console.log('PASS repeated direct group rows');
 process.exit(0);
