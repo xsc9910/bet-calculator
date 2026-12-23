@@ -115,6 +115,11 @@ assert.equal(api.autoCalculateBet(star22.replace('22注','23注')).confident,fal
 assert.deepEqual(api.scanEntryForDraw({id:'t',original:star22,amount:88},'体彩','512').map(w=>w.stake),[2,2,2]);
 assert.equal(api.scanEntryForDraw({id:'t',original:star22,amount:88},'福彩','512').length,0);
 console.log('PASS counted basic tail and lottery scope');
+const sevenPos='福彩\n百位23479\n十位23479\n个位02468\n福彩\n百位01568\n十位23479\n个位02468\n福彩\n百位23479\n十位23479\n个位01568\n福彩\n百位01568\n十位23479\n个位01568\n福彩\n百位01234\n十位23479\n个位02468\n福彩\n百位01234\n十位23479\n个位01568\n福彩\n百位01234\n十位23479\n个位23479全打两毛\n共175';
+assert.deepEqual([api.autoCalculateBet(sevenPos).amount,api.autoCalculateBet(sevenPos).claimed],[175,175]);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:sevenPos,amount:175},'福彩','220').map(w=>w.stake),[0.2,0.2,0.2,0.2]);
+assert.equal(api.scanEntryForDraw({id:'t',original:sevenPos,amount:175},'体彩','220').length,0);
+console.log('PASS shared position rates and repeated hits');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
