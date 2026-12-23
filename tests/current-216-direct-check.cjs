@@ -109,6 +109,12 @@ assert.deepEqual(api.scanEntryForDraw({id:'t',original:sharedDan,amount:200},'�
 assert.equal(api.scanEntryForDraw({id:'t',original:sharedDan,amount:200},'体彩','378').length,0);
 assert.equal(api.autoCalculateBet('独胆2、4、9各20元，独胆5，80体').amount,140);
 console.log('PASS shared dan amounts and lottery scope');
+const star22='体，512*987*753*583*742*874*125*951*045*954*049*087*652*257*842*813*289*479*035*803*913*183*一直一组，22注88元';
+assert.deepEqual([api.autoCalculateBet(star22).amount,api.autoCalculateBet(star22).claimed],[88,88]);
+assert.equal(api.autoCalculateBet(star22.replace('22注','23注')).confident,false);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:star22,amount:88},'体彩','512').map(w=>w.stake),[2,2,2]);
+assert.equal(api.scanEntryForDraw({id:'t',original:star22,amount:88},'福彩','512').length,0);
+console.log('PASS counted basic tail and lottery scope');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
