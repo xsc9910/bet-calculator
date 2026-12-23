@@ -6503,10 +6503,17 @@ function parseOnePositionRows(text) {
   for(let i=rows.length-1;i>=0;i--)if(rows[i].rate==null)rows[i].rate=rows[i+1]?.rate??null;
   return {lottery:head[1],rows,incomplete:rows.some(r=>r.rate==null)};
 }
+function parseInlineBasicAndGroupPools(text) {
+  const m=String(text||'').trim().match(/^(福彩|福|体彩|体|排三|排列三)\s*[:：]?\s*((?:\d{3}[.。、,，/\s-]+)*\d{3})\s*([一二两三四五六七八九十\d]+)\s*(?:单|直)\s*([一二两三四五六七八九十\d]+)\s*组\s*(\d+(?:\.\d+)?)\s*(?:元|米|块)\s*((?:\d{4,10}[-、，,.。/\s]+)*\d{4,10})\s*(?:组六|组)\s*各\s*(\d+(?:\.\d+)?)\s*(?:元|米|块)\s*各\s*组三\s*(\d+(?:\.\d+)?)\s*(?:元|米|块)\s*(?:计|小计)\s*(\d+(?:\.\d+)?)\s*(?:元|米|块)?\s*(?:合计|总计|共计|共)\s*(\d+(?:\.\d+)?)\s*(?:元|米|块)?$/);
+  if(!m)return null;
+  return {lottery:m[1],numbers:m[2].match(/\d{3}/g),direct:chineseAmount(m[3])*2,group:chineseAmount(m[4])*2,basicClaim:Number(m[5]),pools:m[6].match(/\d{4,10}/g),six:Number(m[7]),three:Number(m[8]),groupClaim:Number(m[9]),claimed:Number(m[10])};
+}
 function autoCalculateBet(text, allowCompound = true) {
   const originalText = text;
   text = normalizeChatDanDrag(normalizeBasicPlayColloquialisms(text));
   text = String(text).replace(/\bP\s*3\b/gi, '排三');
+  const inlinePools=parseInlineBasicAndGroupPools(text);
+  if(inlinePools){const a=inlinePools.numbers.length*(inlinePools.direct+inlinePools.group),b=inlinePools.pools.length*(inlinePools.six+inlinePools.three);if(a!==inlinePools.basicClaim||b!==inlinePools.groupClaim)return {amount:'',claimed:inlinePools.claimed,confident:false,reasons:['分段小计与号码和金额不符'],needs:['请核对每段小计。']};return {amount:Number((a+b).toFixed(2)),claimed:inlinePools.claimed,confident:true,reasons:[`${inlinePools.numbers.length}注直组共${a}元`,`${inlinePools.pools.length}组号码组六各${inlinePools.six}元、组三各${inlinePools.three}元，共${b}元`]};}
   const positionRows=parseOnePositionRows(text);
   if(positionRows){if(positionRows.incomplete)return {amount:'',claimed:'',confident:false,reasons:['定位金额或倍数不完整'],needs:['请补充每个位置的金额或倍数。']};return {amount:Number((positionRows.rows.reduce((s,r)=>s+r.digits.length*r.rate,0)*lotteryTargets(positionRows.lottery).length).toFixed(2)),claimed:'',confident:true,reasons:positionRows.rows.map(r=>`${r.position}位${r.digits.join('、')}各${r.rate}元`)};}
   const bracketed=parseBracketedDirectList(text);
@@ -7772,6 +7779,13 @@ function settleDanTuoParts(entry, lottery, draw, parts) {
 
 function scanEntryForDraw(entry, lottery, draw) {
   entry = {...entry, original: normalizeChatDanDrag(normalizeBasicPlayColloquialisms(entry.original || ''))};
+  const inlinePools=parseInlineBasicAndGroupPools(entry.original);
+  if(inlinePools && /^\d{3}$/.test(draw)){
+    if(!lotteryTargets(inlinePools.lottery).includes(lottery)||inlinePools.numbers.length*(inlinePools.direct+inlinePools.group)!==inlinePools.basicClaim||inlinePools.pools.length*(inlinePools.six+inlinePools.three)!==inlinePools.groupClaim)return [];
+    const wins=[],set=new Set(draw),sorted=[...draw].sort().join('');
+    for(const n of inlinePools.numbers){if(n===draw)wins.push(makeWinningEntry(entry,lottery,plays.direct.name,n,inlinePools.direct,plays.direct.prize/plays.direct.base,wins.length));if(set.size>1&&[...n].sort().join('')===sorted){const p=set.size===2?plays.group3:plays.group6;wins.push(makeWinningEntry(entry,lottery,p.name,n,inlinePools.group,p.prize/p.base,wins.length));}}
+    for(const pool of inlinePools.pools){const p=set.size===2?plays.group3Multi:plays.group6Multi;const stake=set.size===2?inlinePools.three:inlinePools.six;if(set.size>1&&[...set].every(d=>pool.includes(d))&&p.prizeBySize[pool.length])wins.push(makeWinningEntry(entry,lottery,p.name,pool,stake,p.prizeBySize[pool.length]/p.base,wins.length));}return wins;
+  }
   const positionRows=parseOnePositionRows(entry.original);
   if(positionRows && /^\d{3}$/.test(draw)){if(positionRows.incomplete||!lotteryTargets(positionRows.lottery).includes(lottery))return [];const wins=[];for(const row of positionRows.rows)for(const digit of row.digits)if(draw['百十个'.indexOf(row.position)]===digit)wins.push(makeWinningEntry(entry,lottery,plays.pos1.name,row.position+digit,row.rate,plays.pos1.prize/plays.pos1.base,wins.length));return wins;}
   const bracketed=parseBracketedDirectList(entry.original);
