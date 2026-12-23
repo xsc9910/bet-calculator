@@ -21,9 +21,9 @@ console.log('PASS formula count, price, mismatch and winnings');
 for (const [text,expected,claimed] of [['老板福三组六\n035689组六10\n0369组六10',20,''],['体 910+978+911 直一倍 6\n19 组三直一倍 12',18,''],['801 810 720 702 612 621 531 513 225 522福直3\n044 422 008 440  611 125 215 129 912 127 712 812 128 221福直2\n019 016 013 103体直2\n共132',132,132]]) {
  const r=api.autoCalculateBet(text); assert.deepEqual([r.amount,r.claimed,r.confident],[expected,claimed,true]);
 }
-const third='123 福直3\n123 456 体直2\n共14';
-assert.deepEqual(api.scanEntryForDraw({id:'t',original:third,amount:14},'福彩','123').map(x=>x.stake),[6]);
-assert.deepEqual(api.scanEntryForDraw({id:'t',original:third,amount:14},'体彩','123').map(x=>x.stake),[4]);
+const scopedTest='123 福直3\n123 456 体直2\n共14';
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:scopedTest,amount:14},'福彩','123').map(x=>x.stake),[6]);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:scopedTest,amount:14},'体彩','123').map(x=>x.stake),[4]);
 const rotor='体 910+978+911 直一倍 6\n19 组三直一倍 12';
 assert.deepEqual(api.scanEntryForDraw({id:'t',original:rotor,amount:18},'体彩','119').map(x=>x.stake),[2]);
 assert.equal(api.autoCalculateBet(rotor.replace('一倍 12','一倍 13')).confident,false);
@@ -45,4 +45,23 @@ for (const [text,amount,stake] of [['福47组六10',10,10],['福47组六一倍',
 }
 assert.equal(api.scanEntryForDraw({id:'t',original:'福47组六10 123直选一倍',amount:12},'福彩','123')[0].stake,2);
 console.log('PASS two-code group six amounts and double-fly winning');
+const first='体，3的胆，150\n体，组三，100\n体，0123469，组六100，组三，50\n合计400';
+const second='福864组一米\n胆45各30合计61';
+for(const [s,n] of [[first,400],[second,61]]) {const r=api.autoCalculateBet(s);assert.deepEqual([r.amount,r.claimed,r.confident],[n,n,true]);}
+assert.equal(api.autoCalculateBet('福组三，50').amount,50);
+const dWins=api.scanEntryForDraw({id:'t',original:second,amount:61},'福彩','486');
+assert.ok(dWins.some(w=>w.stake===1));assert.ok(dWins.some(w=>w.stake===30));
+assert.equal(api.scanEntryForDraw({id:'t',original:second,amount:61},'体彩','486').length,0);
+console.log('PASS standalone group pack and group plus dan');
+const third=`004 006 014 024 026 036 040 041 042 044 046 048 056 060 062 063 064 065 066 068 078 084 086 087 104 114 117 125 127 134 135 137 140 141 143 144 145 147 149 152 153 154 155 159 167 169 171 172 173 174 176 177 194 195 196 204 206 215 217 235 236 240 245 246 248 260 263 264 268 271 284 285 286 306 314 315 317 325 326 336 341 347 349 351 352 356 357 360 362 363 365 366 367 369 371 374 375 376 379 394 396 397 400 401 402 404 406 408 410 411 413 414 415 417 419 420 425 426 428 431 437 439 440 441 447 448 451 452 457 460 462 468 471 473 474 475 477 478 480 482 484 486 487 488 491 493 506 512 513 514 515 519 521 523 524 528 531 532 536 537 541 542 547 551 558 560 563 568 573 574 578 579 582 585 586 587 588 589 591 597 598 600 602 603 604 605 606 608 617 619 620 623 624 628 630 632 633 635 636 637 639 640 642 648 650 653 658 660 663 680 682 684 685 691 693 697 708 711 712 713 714 716 717 721 731 734 735 736 739 741 743 744 745 747 748 753 754 758 759 761 763 769 771 774 780 784 785 793 795 796 804 806 807 824 825 826 840 842 844 846 847 848 852 855 856 857 858 859 860 862 864 865 884 885 895 914 915 916 934 936 937 941 943 951 957 958 961 963 967 985`;
+const thirdBet=third+'（290）福直0.5米共145米';
+assert.equal(third.split(/\s+/).length,290);
+assert.deepEqual([api.autoCalculateBet(thirdBet).amount,api.autoCalculateBet(thirdBet).claimed],[145,145]);
+assert.equal(api.autoCalculateBet(thirdBet.replace('（290）','（291）')).confident,false);
+assert.equal(api.scanEntryForDraw({id:'t',original:thirdBet,amount:145},'福彩','290').length,0);
+const fourth='百位 1345678\n十位 0124579\n个位 0234568\n合171.5，福0.5';
+assert.deepEqual([api.autoCalculateBet(fourth).amount,api.autoCalculateBet(fourth).claimed],[171.5,171.5]);
+assert.ok(api.scanEntryForDraw({id:'t',original:fourth,amount:171.5},'福彩','102').some(w=>w.stake===0.5));
+assert.ok(api.scanEntryForDraw({id:'t',original:first,amount:400},'体彩','113').some(w=>w.stake===100));
+console.log('PASS bracketed note count and position price');
 process.exit(0);

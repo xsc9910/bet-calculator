@@ -6409,6 +6409,8 @@ function normalizeStandaloneGroupAmount(text) {
 }
 
 function normalizeBasicPlayColloquialisms(text) {
+  text = String(text || '').replace(/^\s*((?:百|十|个)位?\s*\d+\s*(?:百|十|个)位?\s*\d+\s*(?:百|十|个)位?\s*\d+)\s*合\s*(\d+(?:\.\d+)?)\s*[,，]?\s*(福彩|福|体彩|体|排三|排列三)\s*(\d+\.\d+)\s*$/g, '$3 $1 $4元 合计$2');
+  text = String(text || '').replace(/^\s*(福彩|福|体彩|体|排三|排列三)\s*[,，:：]?\s*组三\s*[,，:：]?\s*(\d+(?:\.\d+)?)\s*(元|米|块)?\s*$/gm, '$1组三全包$2元');
   return normalizeBasicMultipliers(normalizeStandaloneGroupAmount(normalizeWelfare3DMarker(text))
     .replace(/每组[ \t]*单选[ \t]*单复式/g, '转圈各')
     .replace(/([零〇一二两三四五六七八九十百\d]+)\s*值(?=\s*(?:俩|两|[零〇一二三四五六七八九十百\d]+)?\s*(?:组|选|倍|$))/g, '$1直')
@@ -6482,10 +6484,23 @@ function parseCombinedCircleShorthand(value) {
     claimed: match[4] == null ? '' : Number(match[4]) };
 }
 
+function parseBracketedDirectList(text) {
+  const m=String(text||'').trim().match(/^((?:\d{3}[\s、，,.。/;；-]+)*\d{3})\s*[（(](\d+)[）)]\s*(福彩|福|体彩|体|排三|排列三)\s*(?:直选|直|单)\s*(\d+(?:\.\d+)?)\s*(元|米|块)(?:\s*(?:合计|总计|共计|共)\s*(\d+(?:\.\d+)?)(?:元|米|块)?)?$/);
+  return m?{numbers:m[1].match(/\d{3}/g),count:Number(m[2]),lottery:m[3],stake:Number(m[4]),claimed:m[6]==null?'':Number(m[6])}:null;
+}
+function parseGroupAndDANAmounts(text) {
+  const m=String(text||'').trim().match(/^(福彩|福|体彩|体|排三|排列三)\s*(\d{3})\s*组\s*([一二两三四五六七八九十]+|\d+(?:\.\d+)?)\s*(元|米|块)\s*[,，;；\s]+胆\s*(\d{1,10})\s*各(?:打|记)?\s*(\d+(?:\.\d+)?)\s*(?:元|米|块)?\s*(?:(?:合计|总计|共计|共)\s*(\d+(?:\.\d+)?)(?:元|米|块)?)?$/);
+  if(!m)return null;
+  return {lottery:m[1],number:m[2],group:chineseAmount(m[3]),digits:[...m[5]],dan:Number(m[6]),claimed:m[7]==null?'':Number(m[7])};
+}
 function autoCalculateBet(text, allowCompound = true) {
   const originalText = text;
   text = normalizeChatDanDrag(normalizeBasicPlayColloquialisms(text));
   text = String(text).replace(/\bP\s*3\b/gi, '排三');
+  const bracketed=parseBracketedDirectList(text);
+  if(bracketed){if(bracketed.numbers.length!==bracketed.count)return {amount:'',claimed:bracketed.claimed,confident:false,reasons:[`括号标注${bracketed.count}注，实际${bracketed.numbers.length}注`],needs:['请核对号码和括号注数。']};return {amount:Number((bracketed.numbers.length*bracketed.stake).toFixed(2)),claimed:bracketed.claimed,confident:true,reasons:[`${bracketed.count}注直选各${bracketed.stake}元`]};}
+  const groupDan=parseGroupAndDANAmounts(text);
+  if(groupDan)return {amount:Number(((groupDan.group+groupDan.digits.length*groupDan.dan)*lotteryTargets(groupDan.lottery).length).toFixed(2)),claimed:groupDan.claimed,confident:true,reasons:[`${groupDan.number}组选${groupDan.group}元；胆${groupDan.digits.join('、')}各${groupDan.dan}元`]};
   const combinedCircle = parseCombinedCircleShorthand(text);
   if (combinedCircle) {
     const { rows, times, lotteries, claimed } = combinedCircle;
@@ -7745,6 +7760,16 @@ function settleDanTuoParts(entry, lottery, draw, parts) {
 
 function scanEntryForDraw(entry, lottery, draw) {
   entry = {...entry, original: normalizeChatDanDrag(normalizeBasicPlayColloquialisms(entry.original || ''))};
+  const bracketed=parseBracketedDirectList(entry.original);
+  if(bracketed && /^\d{3}$/.test(draw)){if(bracketed.count!==bracketed.numbers.length||!lotteryTargets(bracketed.lottery).includes(lottery))return [];return bracketed.numbers.filter(n=>n===draw).map((n,i)=>makeWinningEntry(entry,lottery,plays.direct.name,n,bracketed.stake,plays.direct.prize/plays.direct.base,i));}
+  const groupDan=parseGroupAndDANAmounts(entry.original);
+  if(groupDan && /^\d{3}$/.test(draw)) {
+    if(!lotteryTargets(groupDan.lottery).includes(lottery))return [];
+    const wins=[], set=new Set(draw);
+    if(set.size>1 && [...draw].sort().join('')===[...groupDan.number].sort().join('')) {const p=set.size===2?plays.group3:plays.group6;wins.push(makeWinningEntry(entry,lottery,p.name,groupDan.number,groupDan.group,p.prize/p.base,wins.length));}
+    for(const digit of groupDan.digits)if(draw.includes(digit))wins.push(makeWinningEntry(entry,lottery,plays.singleDigit.name,digit,groupDan.dan,plays.singleDigit.prize/plays.singleDigit.base,wins.length));
+    return wins;
+  }
   const combinedCircle = parseCombinedCircleShorthand(entry.original);
   if (combinedCircle && /^\d{3}$/.test(draw)) {
     if (!combinedCircle.lotteries.includes(lottery) || !(combinedCircle.times > 0)) return [];
