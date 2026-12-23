@@ -6494,10 +6494,21 @@ function parseGroupAndDANAmounts(text) {
   if(!m)return null;
   return {lottery:m[1],number:m[2],group:chineseAmount(m[3]),digits:[...m[5]],dan:Number(m[6]),claimed:m[7]==null?'':Number(m[7])};
 }
+function parseOnePositionRows(text) {
+  const lines=String(text||'').trim().split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  const head=lines.shift()?.match(/^(福彩|福|体彩|体|排列三|排三|3D)\s*(?:一码定位|一位定位|1码定位)$/i);
+  if(!head||!lines.length)return null;
+  const rows=[];
+  for(const line of lines){const m=line.match(/^(百|十|个)位?\s*([0-9](?:[.。､、,，\s]*[0-9])*)\s*(?:各\s*)?([零〇一二两三四五六七八九十\d]+)?\s*(倍|元|米|块)?\s*[.。]?$/);if(!m)return null;rows.push({position:m[1],digits:m[2].match(/\d/g),rate:m[3]?chineseAmount(m[3])*(m[4]==='倍'?10:1):null});}
+  for(let i=rows.length-1;i>=0;i--)if(rows[i].rate==null)rows[i].rate=rows[i+1]?.rate??null;
+  return {lottery:head[1],rows,incomplete:rows.some(r=>r.rate==null)};
+}
 function autoCalculateBet(text, allowCompound = true) {
   const originalText = text;
   text = normalizeChatDanDrag(normalizeBasicPlayColloquialisms(text));
   text = String(text).replace(/\bP\s*3\b/gi, '排三');
+  const positionRows=parseOnePositionRows(text);
+  if(positionRows){if(positionRows.incomplete)return {amount:'',claimed:'',confident:false,reasons:['定位金额或倍数不完整'],needs:['请补充每个位置的金额或倍数。']};return {amount:Number((positionRows.rows.reduce((s,r)=>s+r.digits.length*r.rate,0)*lotteryTargets(positionRows.lottery).length).toFixed(2)),claimed:'',confident:true,reasons:positionRows.rows.map(r=>`${r.position}位${r.digits.join('、')}各${r.rate}元`)};}
   const bracketed=parseBracketedDirectList(text);
   if(bracketed){if(bracketed.numbers.length!==bracketed.count)return {amount:'',claimed:bracketed.claimed,confident:false,reasons:[`括号标注${bracketed.count}注，实际${bracketed.numbers.length}注`],needs:['请核对号码和括号注数。']};return {amount:Number((bracketed.numbers.length*bracketed.stake).toFixed(2)),claimed:bracketed.claimed,confident:true,reasons:[`${bracketed.count}注直选各${bracketed.stake}元`]};}
   const groupDan=parseGroupAndDANAmounts(text);
@@ -7761,6 +7772,8 @@ function settleDanTuoParts(entry, lottery, draw, parts) {
 
 function scanEntryForDraw(entry, lottery, draw) {
   entry = {...entry, original: normalizeChatDanDrag(normalizeBasicPlayColloquialisms(entry.original || ''))};
+  const positionRows=parseOnePositionRows(entry.original);
+  if(positionRows && /^\d{3}$/.test(draw)){if(positionRows.incomplete||!lotteryTargets(positionRows.lottery).includes(lottery))return [];const wins=[];for(const row of positionRows.rows)for(const digit of row.digits)if(draw['百十个'.indexOf(row.position)]===digit)wins.push(makeWinningEntry(entry,lottery,plays.pos1.name,row.position+digit,row.rate,plays.pos1.prize/plays.pos1.base,wins.length));return wins;}
   const bracketed=parseBracketedDirectList(entry.original);
   if(bracketed && /^\d{3}$/.test(draw)){if(bracketed.count!==bracketed.numbers.length||!lotteryTargets(bracketed.lottery).includes(lottery))return [];return bracketed.numbers.filter(n=>n===draw).map((n,i)=>makeWinningEntry(entry,lottery,plays.direct.name,n,bracketed.stake,plays.direct.prize/plays.direct.base,i));}
   const groupDan=parseGroupAndDANAmounts(entry.original);

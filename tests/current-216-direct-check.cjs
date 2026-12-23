@@ -69,4 +69,9 @@ assert.deepEqual([api.autoCalculateBet(latest).amount,api.autoCalculateBet(lates
 const latestWins=api.scanEntryForDraw({id:'t',original:latest,amount:69},'福彩','602');
 assert.ok(latestWins.some(w=>w.stake===5 && /胆拖/.test(w.playName)));
 console.log('PASS headed lists with dantuo');
+const position='福一码定位\n百位9.\n十位9各一倍\n个位2.4各一倍';
+assert.equal(api.autoCalculateBet(position).amount,40);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:position,amount:40},'福彩','992').map(w=>w.stake),[10,10,10]);
+assert.equal(api.scanEntryForDraw({id:'t',original:position,amount:40},'体彩','992').length,0);
+console.log('PASS separate one-position bets');
 process.exit(0);
