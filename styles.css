@@ -265,8 +265,8 @@ td:nth-child(5) { width: 48px; }
 .amount-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .amount-review h3, .parse-box h3 { margin: 0; font-size: 15px; }
 .full { width: 100%; }
-.switch-control { display: inline-flex; align-items: center; gap: 9px; color: var(--ink); font-weight: 700; cursor: pointer; }
-.switch-control input { position: absolute; opacity: 0; pointer-events: none; }
+.switch-control { position: relative; display: inline-flex; align-items: center; gap: 9px; color: var(--ink); font-weight: 700; cursor: pointer; }
+.switch-control input { position: absolute; inset: 0 auto auto 0; width: 1px; height: 1px; margin: 0; padding: 0; opacity: 0; pointer-events: none; }
 .switch-track { width: 42px; height: 24px; padding: 3px; display: inline-flex; align-items: center; border-radius: 12px; background: #bdc7c1; transition: background .2s ease; }
 .switch-track span { width: 18px; height: 18px; border-radius: 50%; background: white; box-shadow: 0 1px 4px rgba(0,0,0,.2); transition: transform .2s ease; }
 .switch-control input:checked + .switch-track { background: var(--green); }
