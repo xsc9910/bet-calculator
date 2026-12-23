@@ -125,6 +125,12 @@ assert.deepEqual([api.autoCalculateBet(sevenGroup).amount,api.autoCalculateBet(s
 assert.ok(api.scanEntryForDraw({id:'t',original:sevenGroup,amount:120},'体彩','123').some(w=>w.stake===120));
 assert.equal(api.scanEntryForDraw({id:'t',original:sevenGroup,amount:120},'福彩','123').length,0);
 console.log('PASS group six equals amount');
+const thirty='福\n137+956+335+176+435\n564+438+537+918+159\n326+794+398+198+178\n179+475+933+168+605\n465+128+765+189+827\n830+812+425+146+740\n直组5毛30';
+assert.deepEqual([api.autoCalculateBet(thirty).amount,api.autoCalculateBet(thirty).claimed],[30,30]);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:thirty,amount:30},'福彩','137').map(w=>w.stake),[0.5,0.5]);
+assert.equal(api.scanEntryForDraw({id:'t',original:thirty,amount:30},'体彩','137').length,0);
+assert.deepEqual([api.autoCalculateBet('体123+321直组1元3').amount,api.autoCalculateBet('体123+321直组1元3').claimed],[4,3]);
+console.log('PASS plus-separated basic list with total');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
