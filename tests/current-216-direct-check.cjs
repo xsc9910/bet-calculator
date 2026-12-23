@@ -120,6 +120,11 @@ assert.deepEqual([api.autoCalculateBet(sevenPos).amount,api.autoCalculateBet(sev
 assert.deepEqual(api.scanEntryForDraw({id:'t',original:sevenPos,amount:175},'福彩','220').map(w=>w.stake),[0.2,0.2,0.2,0.2]);
 assert.equal(api.scanEntryForDraw({id:'t',original:sevenPos,amount:175},'体彩','220').length,0);
 console.log('PASS shared position rates and repeated hits');
+const sevenGroup='体组6  1234567=120\n合120';
+assert.deepEqual([api.autoCalculateBet(sevenGroup).amount,api.autoCalculateBet(sevenGroup).claimed],[120,120]);
+assert.ok(api.scanEntryForDraw({id:'t',original:sevenGroup,amount:120},'体彩','123').some(w=>w.stake===120));
+assert.equal(api.scanEntryForDraw({id:'t',original:sevenGroup,amount:120},'福彩','123').length,0);
+console.log('PASS group six equals amount');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
