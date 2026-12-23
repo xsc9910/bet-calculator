@@ -64,4 +64,9 @@ assert.deepEqual([api.autoCalculateBet(fourth).amount,api.autoCalculateBet(fourt
 assert.ok(api.scanEntryForDraw({id:'t',original:fourth,amount:171.5},'福彩','102').some(w=>w.stake===0.5));
 assert.ok(api.scanEntryForDraw({id:'t',original:first,amount:400},'体彩','113').some(w=>w.stake===100));
 console.log('PASS bracketed note count and position price');
+const latest='福直组各0.5米9\n143.304.843 064 462 065 549 649 545\n6拖0245组六5\n4拖2569组六组三5\n福直组0.5=15\n941 861 601 894 968\n646 644 611 991 808\n447 669 456 364 365\n福6拖145组六组三5\n福直组0.5=20\n514 516 517 519 546 547 549 567 569 579 416 417 412 419 467 462 469 472 479 429\n共计69';
+assert.deepEqual([api.autoCalculateBet(latest).amount,api.autoCalculateBet(latest).claimed],[69,69]);
+const latestWins=api.scanEntryForDraw({id:'t',original:latest,amount:69},'福彩','602');
+assert.ok(latestWins.some(w=>w.stake===5 && /胆拖/.test(w.playName)));
+console.log('PASS headed lists with dantuo');
 process.exit(0);

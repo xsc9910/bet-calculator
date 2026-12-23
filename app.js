@@ -6058,7 +6058,7 @@ function parseSeparatePositionMulti(value) {
 function parseHeadedListsWithDantuo(value) {
   const text=normalizeAuditNotation(String(value)),claimed=extractClaimedAmount(text);
   const lines=text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
-  if(!/\d\s*拖\s*\d/.test(text)||lines.filter(x=>/^(?:福|福彩|体|体彩)?(?:直组|单组|组直|组单|组选|直选|组|直|单)\s*(?:\d+\.\d+|[一二两三四五六七八九十]+|\d+)\s*(?:元|米|块|毛|角|=|＝)/.test(x)).length<2)return null;
+  if(!/\d\s*拖\s*\d/.test(text)||lines.filter(x=>/^(?:福|福彩|体|体彩)?(?:直组|单组|组直|组单|组选|直选|组|直|单)\s*(?:各\s*)?(?:\d+\.\d+|[一二两三四五六七八九十]+|\d+)\s*(?:元|米|块|毛|角|=|＝)/.test(x)).length<2)return null;
   const parts=[];let lottery='';
   const marker='(福彩体彩|福体|福彩|体彩|排列三|排三|[福褔体體排])?';
   const rate='([零〇一二两三四五六七八九十百]+|\\d+(?:\\.\\d+)?)(元|米|块|毛|角)?';
@@ -6066,7 +6066,7 @@ function parseHeadedListsWithDantuo(value) {
   for(let i=0;i<lines.length;i++){
     const line=lines[i];
     if(/^(?:合计|总计|共计|一共|共)\s*[:：]?\s*\d+(?:\.\d+)?\s*(?:元|米|块)?$/.test(line))continue;
-    let m=line.match(new RegExp(`^${marker}\\s*${label}\\s*${rate}(?:\\s*(?:[=＝]\\s*)?(\\d+(?:\\.\\d+)?))?$`));
+    let m=line.match(new RegExp(`^${marker}\\s*${label}\\s*(?:各\\s*)?${rate}(?:\\s*(?:[=＝]\\s*)?(\\d+(?:\\.\\d+)?))?$`));
     let nums=null,play,value,unit,subtotal;
     if(m){if(m[1])lottery=m[1];play=m[2];value=m[3];unit=m[4];subtotal=m[5];
       nums=[];
@@ -6409,6 +6409,7 @@ function normalizeStandaloneGroupAmount(text) {
 }
 
 function normalizeBasicPlayColloquialisms(text) {
+  text = String(text || '').replace(/^\s*((?:福彩|福|体彩|体|排三|排列三)?\s*\d+\s*拖\s*\d+\s*组六\s*)(\d+(?:\.\d+)?)\s*$/gm, '$1$2元');
   text = String(text || '').replace(/^\s*((?:百|十|个)位?\s*\d+\s*(?:百|十|个)位?\s*\d+\s*(?:百|十|个)位?\s*\d+)\s*合\s*(\d+(?:\.\d+)?)\s*[,，]?\s*(福彩|福|体彩|体|排三|排列三)\s*(\d+\.\d+)\s*$/g, '$3 $1 $4元 合计$2');
   text = String(text || '').replace(/^\s*(福彩|福|体彩|体|排三|排列三)\s*[,，:：]?\s*组三\s*[,，:：]?\s*(\d+(?:\.\d+)?)\s*(元|米|块)?\s*$/gm, '$1组三全包$2元');
   return normalizeBasicMultipliers(normalizeStandaloneGroupAmount(normalizeWelfare3DMarker(text))
