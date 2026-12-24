@@ -175,6 +175,13 @@ assert.ok(api.scanEntryForDraw({id:'t',original:xia,amount:200},'福彩','015').
 assert.equal(api.scanEntryForDraw({id:'t',original:xia,amount:200},'体彩','015').length,0);
 assert.equal(api.autoCalculateBet('体12345组三下30').amount,30);
 console.log('PASS group stake after xia');
+const group3Direct='福0127组三单选一倍\n共72';
+assert.deepEqual([api.autoCalculateBet(group3Direct).amount,api.autoCalculateBet(group3Direct).claimed],[72,72]);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:group3Direct,amount:72},'福彩','110').map(w=>w.stake),[2]);
+assert.equal(api.scanEntryForDraw({id:'t',original:group3Direct,amount:72},'福彩','012').length,0);
+assert.equal(api.scanEntryForDraw({id:'t',original:group3Direct,amount:72},'体彩','110').length,0);
+assert.equal(api.autoCalculateBet('福0122组三直选一倍').confident,false);
+console.log('PASS group three direct permutations');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));

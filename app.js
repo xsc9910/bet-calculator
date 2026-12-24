@@ -6568,7 +6568,13 @@ function parseBasicFlyGroupRows(value) {
   const pools=groups[1].match(/\d{4,10}/g);if(pools.some(p=>new Set(p).size!==p.length||!plays.group6Multi.prizeBySize[p.length]))return null;
   return {lottery:head[1],numbers:basic[1].match(/\d{3}/g),basicStake:Number(basic[2]),basicClaim:Number(basic[4]),flies:fly[1].match(/\d{2}/g),flyStake:Number(fly[2]),pools,groupStake:Number(groups[2]),claimed:Number(total[1])};
 }
+function parseGroup3DirectPool(value) {
+  const m=String(value||'').trim().match(/^(福彩|福|体彩|体|排列三|排三|3D)\s*[,，:：]?\s*(\d{2,10})\s*组三\s*(?:单选|直选|直)\s*([零〇一二两三四五六七八九十\d]+)\s*倍\s*(?:(?:合计|总计|共计|共)\s*(\d+(?:\.\d+)?)(?:元|米|块)?)?\s*$/i);
+  if(!m)return null;return {lottery:m[1],pool:m[2],times:chineseAmount(m[3]),claimed:m[4]==null?'':Number(m[4]),invalid:new Set(m[2]).size!==m[2].length};
+}
 function autoCalculateBet(text, allowCompound = true) {
+  const group3Direct=parseGroup3DirectPool(text);
+  if(group3Direct){if(group3Direct.invalid)return {amount:'',claimed:group3Direct.claimed,confident:false,reasons:['组三单选号包含重复数字'],needs:['请核对号码。']};const n=group3Direct.pool.length,count=n*(n-1)*3;return {amount:Number((count*group3Direct.times*2*lotteryTargets(group3Direct.lottery).length).toFixed(2)),claimed:group3Direct.claimed,confident:true,reasons:[`${n}码组三全排列${count}注，每注${group3Direct.times*2}元`]};}
   const mixedRows=parseBasicFlyGroupRows(text);
   if(mixedRows){const a=mixedRows.numbers.length*mixedRows.basicStake*2,b=mixedRows.flies.length*mixedRows.flyStake,c=mixedRows.pools.length*mixedRows.groupStake;if(a!==mixedRows.basicClaim)return {amount:'',claimed:mixedRows.claimed,confident:false,reasons:['直组小计与号码及单价不符'],needs:['请核对直组小计。']};return {amount:Number(((a+b+c)*lotteryTargets(mixedRows.lottery).length).toFixed(2)),claimed:mixedRows.claimed,confident:true,reasons:[`直组${a}元，双飞${b}元，组六${c}元`]};}
   const adjacentDans=parseAdjacentDansSharedStake(text);
@@ -7856,6 +7862,8 @@ function settleDanTuoParts(entry, lottery, draw, parts) {
 }
 
 function scanEntryForDraw(entry, lottery, draw) {
+  const group3Direct=parseGroup3DirectPool(entry.original);
+  if(group3Direct&&/^\d{3}$/.test(draw)){if(group3Direct.invalid||!lotteryTargets(group3Direct.lottery).includes(lottery))return [];const digits=new Set(draw);if(digits.size!==2||![...digits].every(d=>group3Direct.pool.includes(d)))return [];return [makeWinningEntry(entry,lottery,plays.direct.name,draw,group3Direct.times*2,plays.direct.prize/plays.direct.base,0)];}
   const mixedRows=parseBasicFlyGroupRows(entry.original);
   if(mixedRows&&/^\d{3}$/.test(draw)){if(!lotteryTargets(mixedRows.lottery).includes(lottery)||mixedRows.numbers.length*mixedRows.basicStake*2!==mixedRows.basicClaim)return [];const wins=[],set=new Set(draw),sorted=[...draw].sort().join('');for(const n of mixedRows.numbers){if(n===draw)wins.push(makeWinningEntry(entry,lottery,plays.direct.name,n,mixedRows.basicStake,plays.direct.prize/plays.direct.base,wins.length));if(set.size>1&&[...n].sort().join('')===sorted){const p=set.size===2?plays.group3:plays.group6;wins.push(makeWinningEntry(entry,lottery,p.name,n,mixedRows.basicStake,p.prize/p.base,wins.length));}}for(const fly of mixedRows.flies)if([...fly].every(d=>draw.includes(d)))wins.push(makeWinningEntry(entry,lottery,plays.doubleFly.name,fly,mixedRows.flyStake,plays.doubleFly.prize/plays.doubleFly.base,wins.length));if(set.size===3)for(const pool of mixedRows.pools)if([...set].every(d=>pool.includes(d)))wins.push(makeWinningEntry(entry,lottery,plays.group6Multi.name,pool,mixedRows.groupStake,plays.group6Multi.prizeBySize[pool.length]/plays.group6Multi.base,wins.length));return wins;}
   const adjacentDans=parseAdjacentDansSharedStake(entry.original);
