@@ -169,6 +169,12 @@ assert.deepEqual(api.scanEntryForDraw({id:'t',original:mix40,amount:40},'福彩'
 assert.equal(api.scanEntryForDraw({id:'t',original:mix40,amount:40},'体彩','391').length,0);
 assert.equal(api.autoCalculateBet(mix40.replace('🈴10','🈴11')).confident,false);
 console.log('PASS mixed basic fly group rows');
+const xia='福015689组六下200';
+assert.equal(api.autoCalculateBet(xia).amount,200);
+assert.ok(api.scanEntryForDraw({id:'t',original:xia,amount:200},'福彩','015').some(w=>w.stake===200));
+assert.equal(api.scanEntryForDraw({id:'t',original:xia,amount:200},'体彩','015').length,0);
+assert.equal(api.autoCalculateBet('体12345组三下30').amount,30);
+console.log('PASS group stake after xia');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));

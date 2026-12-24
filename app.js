@@ -6413,6 +6413,7 @@ function normalizeStandaloneGroupAmount(text) {
 }
 
 function normalizeBasicPlayColloquialisms(text) {
+  text = String(text || '').replace(/^\s*((?:福彩|福|体彩|体|排三|排列三|3D)\s*\d{4,10}\s*(?:组六|组三))\s*下\s*(\d+(?:\.\d+)?)(?:元|米|块)?\s*$/gmi, '$1$2元');
   text = String(text || '').replace(/^(福彩|福|体彩|体|排三|排列三)\s*组\s*6\s*(\d{4,10})\s*[=＝]\s*(\d+(?:\.\d+)?)(?:元|米|块)?\s*(?:\r?\n\s*)?(?:(?:合计|总计|共计|合|共)\s*(\d+(?:\.\d+)?)(?:元|米|块)?)?\s*$/gm, (_,lottery,pool,amount,total)=>`${lottery}${pool}组六${amount}元${total==null?'':`合计${total}元`}`);
   text = String(text || '').replace(/^\s*((?:百|十|个)位?\s*[:：]?\s*\d+)\s*[.。]\s*$/gm, '$1');
   text = String(text || '').replace(/^(福彩|福|体彩|体|排三|排列三)\s*(\d{3})\s*直选\s*(?:复式|复试)\s*([一二两三四五六七八九十\d]+)倍\s*((?:合计|总计|共计|共)\s*\d+(?:\.\d+)?(?:元|米|块)?)?\s*$/gm, (all,lottery,digits,times,total)=>new Set(digits).size===3?`${lottery}${digits}转圈直${times}倍${total||''}`:all);
