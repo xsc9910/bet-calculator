@@ -6555,7 +6555,21 @@ function parseAdjacentDansSharedStake(value) {
   const m=String(value||'').trim().match(/^(福彩|福|体彩|体|排列三|排三|3D)\s*[:：]?\s*((?:\d\s*胆[\s、，,]*){2,10})各(?:打|记|买)?\s*(\d+(?:\.\d+)?|[一二两三四五六七八九十百]+)\s*(倍|元|米|块|毛|角)(?:\s*(?:合计|总计|共计|共)\s*(\d+(?:\.\d+)?)(?:元|米|块)?)?\s*$/i);
   if(!m)return null;return {lottery:m[1],digits:[...m[2].matchAll(/(\d)\s*胆/g)].map(x=>x[1]),stake:chineseAmount(m[3])*(m[4]==='倍'?10:/毛|角/.test(m[4])?0.1:1),claimed:m[5]==null?'':Number(m[5])};
 }
+function parseBasicFlyGroupRows(value) {
+  const lines=String(value||'').replace(/&#x20;|&nbsp;/gi,' ').trim().split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  if(lines.length!==5)return null;
+  const head=lines[0].match(/^(福彩|福|体彩|体|排列三|排三|3D)\s*[,，:：]?$/i);
+  const basic=lines[1].match(/^((?:\d{3}[\s、，,.。/\-]+)*\d{3})\s*[,，、]?\s*(?:直组|单组)\s*(\d+(?:\.\d+)?)\s*(元|米|块)?\s*[,，、]?\s*(?:🈴|合计|共计|合|共)\s*(\d+(?:\.\d+)?)\s*(?:元|米|块)?$/);
+  const fly=lines[2].match(/^(?:双飞|飞)\s*[,，、]?\s*((?:\d{2}[\s、，,.。/\-]+)*\d{2})\s*[,，、]?\s*各\s*(\d+(?:\.\d+)?)\s*(元|米|块)\s*[,，、]?$/);
+  const groups=lines[3].match(/^组六\s*[,，、]?\s*((?:\d{4,10}[\s、，,.。/\-]+)*\d{4,10})\s*[,，、]?\s*各\s*(\d+(?:\.\d+)?)\s*(元|米|块)\s*[,，、]?$/);
+  const total=lines[4].match(/^(?:🈴|合计|总计|共计|合|共)\s*(\d+(?:\.\d+)?)(?:元|米|块)?$/);
+  if(!head||!basic||!fly||!groups||!total)return null;
+  const pools=groups[1].match(/\d{4,10}/g);if(pools.some(p=>new Set(p).size!==p.length||!plays.group6Multi.prizeBySize[p.length]))return null;
+  return {lottery:head[1],numbers:basic[1].match(/\d{3}/g),basicStake:Number(basic[2]),basicClaim:Number(basic[4]),flies:fly[1].match(/\d{2}/g),flyStake:Number(fly[2]),pools,groupStake:Number(groups[2]),claimed:Number(total[1])};
+}
 function autoCalculateBet(text, allowCompound = true) {
+  const mixedRows=parseBasicFlyGroupRows(text);
+  if(mixedRows){const a=mixedRows.numbers.length*mixedRows.basicStake*2,b=mixedRows.flies.length*mixedRows.flyStake,c=mixedRows.pools.length*mixedRows.groupStake;if(a!==mixedRows.basicClaim)return {amount:'',claimed:mixedRows.claimed,confident:false,reasons:['直组小计与号码及单价不符'],needs:['请核对直组小计。']};return {amount:Number(((a+b+c)*lotteryTargets(mixedRows.lottery).length).toFixed(2)),claimed:mixedRows.claimed,confident:true,reasons:[`直组${a}元，双飞${b}元，组六${c}元`]};}
   const adjacentDans=parseAdjacentDansSharedStake(text);
   if(adjacentDans)return {amount:Number((adjacentDans.digits.length*adjacentDans.stake*lotteryTargets(adjacentDans.lottery).length).toFixed(2)),claimed:adjacentDans.claimed,confident:true,reasons:[`胆码${adjacentDans.digits.join('、')}各${adjacentDans.stake}元`]};
   const tailCountedList=parseCountedListPlayTotal(text);
@@ -7841,6 +7855,8 @@ function settleDanTuoParts(entry, lottery, draw, parts) {
 }
 
 function scanEntryForDraw(entry, lottery, draw) {
+  const mixedRows=parseBasicFlyGroupRows(entry.original);
+  if(mixedRows&&/^\d{3}$/.test(draw)){if(!lotteryTargets(mixedRows.lottery).includes(lottery)||mixedRows.numbers.length*mixedRows.basicStake*2!==mixedRows.basicClaim)return [];const wins=[],set=new Set(draw),sorted=[...draw].sort().join('');for(const n of mixedRows.numbers){if(n===draw)wins.push(makeWinningEntry(entry,lottery,plays.direct.name,n,mixedRows.basicStake,plays.direct.prize/plays.direct.base,wins.length));if(set.size>1&&[...n].sort().join('')===sorted){const p=set.size===2?plays.group3:plays.group6;wins.push(makeWinningEntry(entry,lottery,p.name,n,mixedRows.basicStake,p.prize/p.base,wins.length));}}for(const fly of mixedRows.flies)if([...fly].every(d=>draw.includes(d)))wins.push(makeWinningEntry(entry,lottery,plays.doubleFly.name,fly,mixedRows.flyStake,plays.doubleFly.prize/plays.doubleFly.base,wins.length));if(set.size===3)for(const pool of mixedRows.pools)if([...set].every(d=>pool.includes(d)))wins.push(makeWinningEntry(entry,lottery,plays.group6Multi.name,pool,mixedRows.groupStake,plays.group6Multi.prizeBySize[pool.length]/plays.group6Multi.base,wins.length));return wins;}
   const adjacentDans=parseAdjacentDansSharedStake(entry.original);
   if(adjacentDans&&/^\d{3}$/.test(draw)){if(!lotteryTargets(adjacentDans.lottery).includes(lottery))return [];return adjacentDans.digits.filter(d=>draw.includes(d)).map((d,i)=>makeWinningEntry(entry,lottery,plays.singleDigit.name,d,adjacentDans.stake,plays.singleDigit.prize/plays.singleDigit.base,i));}
   const tailCountedList=parseCountedListPlayTotal(entry.original);

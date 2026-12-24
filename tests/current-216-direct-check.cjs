@@ -163,6 +163,12 @@ assert.deepEqual(api.scanEntryForDraw({id:'t',original:adjacentDan,amount:240},'
 assert.equal(api.scanEntryForDraw({id:'t',original:adjacentDan,amount:240},'体彩','161').length,0);
 assert.equal(api.autoCalculateBet('体2胆、4胆、9胆各2倍').amount,60);
 console.log('PASS adjacent dan shared stake');
+const mix40='福，\n391，392，395，396，398，291，293，295，296，298，直组0.5，🈴10\n双飞，29，39，19，59，各5米\n组六12359，1239，各5米，\n🈴40';
+assert.deepEqual([api.autoCalculateBet(mix40).amount,api.autoCalculateBet(mix40).claimed],[40,40]);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:mix40,amount:40},'福彩','391').map(w=>w.stake),[0.5,0.5,5,5,5,5]);
+assert.equal(api.scanEntryForDraw({id:'t',original:mix40,amount:40},'体彩','391').length,0);
+assert.equal(api.autoCalculateBet(mix40.replace('🈴10','🈴11')).confident,false);
+console.log('PASS mixed basic fly group rows');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
