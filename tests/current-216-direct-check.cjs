@@ -140,6 +140,12 @@ assert.deepEqual(api.scanEntryForDraw({id:'t',original:bet266,amount:266},'福�
 assert.equal(api.scanEntryForDraw({id:'t',original:bet266,amount:266},'福彩','266').length,0);
 assert.equal(api.scanEntryForDraw({id:'t',original:bet266,amount:266},'体彩','013').length,0);
 console.log('PASS bracketed counts with money suffix');
+const emojiGroups='福组三 组6️⃣各10米\n147\n\n258\n\n0369\n\n总60元';
+assert.deepEqual([api.autoCalculateBet(emojiGroups).amount,api.autoCalculateBet(emojiGroups).claimed],[60,60]);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:emojiGroups,amount:60},'福彩','147').map(w=>w.stake),[10]);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:emojiGroups,amount:60},'福彩','114').map(w=>w.stake),[10]);
+assert.equal(api.scanEntryForDraw({id:'t',original:emojiGroups,amount:60},'体彩','147').length,0);
+console.log('PASS shared group header and emoji');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
