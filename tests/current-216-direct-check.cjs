@@ -182,6 +182,13 @@ assert.equal(api.scanEntryForDraw({id:'t',original:group3Direct,amount:72},'福�
 assert.equal(api.scanEntryForDraw({id:'t',original:group3Direct,amount:72},'体彩','110').length,0);
 assert.equal(api.autoCalculateBet('福0122组三直选一倍').confident,false);
 console.log('PASS group three direct permutations');
+const mixedCounts='福132 162 163 164 172 173 190 193 194 195 213 214 218 230 231 261 263 265 271 275 290 293 294 295 298 312 319 361 362 370 371 374 375 391 392 395 398 612 613 614 618 619 638 672 673 674 691 692 812 834 835 839 890 892 893 894 913 914 915 935 938共61注直1元共61元\n173 214 218 230 263 265 271 362 371 375 618 673 674 812 839 共16注直2倍共64元\n674直5倍共15倍共30元\n合计61+64+30=155';
+const mixedResult=api.autoCalculateBet(mixedCounts);
+assert.deepEqual(mixedCounts.split('\n').slice(0,2).map(x=>(x.match(/(?<!\d)\d{3}(?!\d)/g)||[]).length),[61,15]);
+assert.deepEqual([mixedResult.amount,mixedResult.claimed],[151,155]);
+assert.deepEqual(mixedResult.calculationAmounts,[61,60,30]);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:mixedCounts,amount:151},'福彩','674').map(w=>w.stake),[1,4,30]);
+console.log('PASS cumulative multiplier and counted subtotal mismatch');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
