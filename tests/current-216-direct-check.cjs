@@ -146,6 +146,8 @@ assert.deepEqual(api.scanEntryForDraw({id:'t',original:emojiGroups,amount:60},'�
 assert.deepEqual(api.scanEntryForDraw({id:'t',original:emojiGroups,amount:60},'福彩','114').map(w=>w.stake),[10]);
 assert.equal(api.scanEntryForDraw({id:'t',original:emojiGroups,amount:60},'体彩','147').length,0);
 console.log('PASS shared group header and emoji');
+for(const [s,amount] of [['福豹子全包10米',10],['福豹子全包一倍',20],['体豹子全包10元',10],['体豹子全包2倍',40]]) {assert.equal(api.autoCalculateBet(s).amount,amount);const lottery=s.startsWith('体')?'体彩':'福彩';assert.deepEqual(api.scanEntryForDraw({id:'t',original:s,amount},lottery,'777').map(w=>w.stake),[amount]);assert.equal(api.scanEntryForDraw({id:'t',original:s,amount},lottery,'778').length,0);}
+console.log('PASS leopard pack money and multipliers');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));

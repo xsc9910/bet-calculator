@@ -2829,7 +2829,7 @@ function calculateSumOrLeopardBet(text, claimed, lotteryFactor) {
     count = selected.length || 1;
   }
   const stake = rateFromText(text)
-    ?? multiplierStake(text, isLeopard && !isLeopardFullPack ? (listedLeopards.length ? 2 : 1) : 10)
+    ?? multiplierStake(text, isLeopardFullPack ? 20 : isLeopard ? (listedLeopards.length ? 2 : 1) : 10)
     ?? explicitMoney(text);
   if (stake == null) return null;
   const recordedLeopardMoney = text.match(/豹子\s*(?:记|买|打)\s*([零〇一二两三四五六七八九十百]+|\d+(?:\.\d+)?)\s*(毛|角|元|米|块)/);
@@ -5667,7 +5667,7 @@ function parseCompactDanAndLeopard(value) {
   if(m){const stake=chineseAmount(m[3])*(m[4]==='倍'?10:/毛|角/.test(m[4]||'')?0.1:1);return {lottery:m[1],type:'dan',digits:[...m[2]],stake,claimed:m[5]==null?'':Number(m[5])};}
   m=text.match(new RegExp(`^\\s*${marker}\\s*豹子全包\\s*(各(?:打|记|买)?|打|记|买)?\\s*${rate}${end}`,'i'));
   if(!m)return null;
-  const stake=chineseAmount(m[3])*(m[4]==='倍'?plays.leopardPack.base:/毛|角/.test(m[4]||'')?0.1:1)*(m[2]?.startsWith('各')&&m[4]!=='倍'?10:1);
+  const stake=chineseAmount(m[3])*(m[4]==='倍'?20:/毛|角/.test(m[4]||'')?0.1:1)*(m[2]?.startsWith('各')&&m[4]!=='倍'?10:1);
   return {lottery:m[1],type:'leopard',stake,claimed:m[5]==null?'':Number(m[5])};
 }
 

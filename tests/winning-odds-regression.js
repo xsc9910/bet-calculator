@@ -21,7 +21,7 @@ const cases = [
   ['组六', only('福123组选一倍', '福彩', '123'), app.plays.group6.prize],
   ['组三', only('福122组选一倍', '福彩', '122'), app.plays.group3.prize],
   ['4码组六', only('福1234组六一倍', '福彩', '123'), app.plays.group6Multi.prizeBySize[4]],
-  ['豹子全包', only('福豹子全包一倍', '福彩', '111'), app.plays.leopardPack.prize],
+  ['豹子全包', only('福豹子全包一倍', '福彩', '111'), app.plays.leopardPack.prize * 2],
   ['转圈组六', only('体123转圈一倍', '体彩', '123'), app.plays.circle6.prize],
   ['和值', only('福和值6一倍', '福彩', '123'), app.plays.sum.prizes[6]],
   ['跨度', only('体跨度4一倍', '体彩', '024'), app.plays.span.prizes[4]],
