@@ -6493,7 +6493,7 @@ function parseCombinedCircleShorthand(value) {
 }
 
 function parseBracketedDirectList(text) {
-  const m=String(text||'').trim().match(/^((?:\d{3}[\s、，,.。/;；-]+)*\d{3})\s*[（(](\d+)[）)]\s*(福彩|福|体彩|体|排三|排列三)\s*(?:直选|直|单)\s*(\d+(?:\.\d+)?)\s*(元|米|块)(?:\s*(?:合计|总计|共计|共)\s*(\d+(?:\.\d+)?)(?:元|米|块)?)?$/);
+  const m=String(text||'').trim().match(/^((?:\d{3}[\s、，,.。/;；-]+)*\d{3})\s*[（(](\d+)[）)]\s*(福彩|福|体彩|体|排三|排列三)\s*(?:直选|直|单)\s*(\d+(?:\.\d+)?)\s*(元|米|块)钱?(?:\s*(?:合计|总计|共计|共)\s*(\d+(?:\.\d+)?)(?:元|米|块)?)?$/);
   return m?{numbers:m[1].match(/\d{3}/g),count:Number(m[2]),lottery:m[3],stake:Number(m[4]),claimed:m[6]==null?'':Number(m[6])}:null;
 }
 function parseGroupAndDANAmounts(text) {

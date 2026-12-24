@@ -131,6 +131,15 @@ assert.deepEqual(api.scanEntryForDraw({id:'t',original:thirty,amount:30},'福彩
 assert.equal(api.scanEntryForDraw({id:'t',original:thirty,amount:30},'体彩','137').length,0);
 assert.deepEqual([api.autoCalculateBet('体123+321直组1元3').amount,api.autoCalculateBet('体123+321直组1元3').claimed],[4,3]);
 console.log('PASS plus-separated basic list with total');
+const list266=`013 014 016 017 019 023 025 026 028 029 031 032 034 035 038 041 043 049 052 053 056 058 061 062 065 067 069 071 076 078 079 082 083 085 087 091 092 094 096 097 103 104 105 107 109 123 125 128 130 132 134 140 143 145 150 152 154 168 169 170 178 182 186 187 189 190 196 198 203 204 205 208 209 213 214 218 230 231 235 238 240 241 245 249 250 253 254 256 258 259 265 268 280 281 283 285 286 289 290 294 295 298 301 302 304 305 308 310 312 314 320 321 325 328 340 341 346 350 352 364 367 376 380 382 401 402 403 409 410 412 413 418 420 421 425 429 430 431 436 452 463 481 490 492 501 502 503 508 510 512 514 520 521 523 526 528 529 530 532 541 562 567 568 576 580 582 586 592 601 602 605 607 609 610 618 619 620 625 628 634 637 643 650 652 658 670 673 678 679 681 682 685 687 690 691 697 701 708 709 710 718 736 756 763 765 768 769 780 781 786 789 790 796 798 802 803 805 807 812 814 816 817 819 820 821 823 825 826 829 830 832 841 850 852 856 861 862 865 867 870 871 876 879 891 892 897 901 902 904 907 910 916 918 920 925 928 940 952 961 967 970 976 978 981 982 987`;
+const bet266=list266+'（266）福直1块钱共266米';
+assert.equal(list266.split(/\s+/).length,266);
+assert.deepEqual([api.autoCalculateBet(bet266).amount,api.autoCalculateBet(bet266).claimed],[266,266]);
+assert.equal(api.autoCalculateBet(bet266.replace('（266）','（267）')).confident,false);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:bet266,amount:266},'福彩','013').map(w=>w.stake),[1]);
+assert.equal(api.scanEntryForDraw({id:'t',original:bet266,amount:266},'福彩','266').length,0);
+assert.equal(api.scanEntryForDraw({id:'t',original:bet266,amount:266},'体彩','013').length,0);
+console.log('PASS bracketed counts with money suffix');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
