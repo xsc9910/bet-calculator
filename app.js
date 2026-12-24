@@ -6551,7 +6551,13 @@ function parseCountedListPlayTotal(value) {
   const m=String(value||'').trim().match(/^((?:\d{3}[\s、，,.。/;；+＋*\-]+)*\d{3})\s*(福彩|福|体彩|体|排三|排列三|3D)\s*(组选|组|直选|直|单)\s*([零〇一二两三四五六七八九十百\d]+)\s*倍\s*[,，、;；]?\s*(\d+)\s*注\s*(\d+(?:\.\d+)?)\s*(?:元|米|块)\s*$/i);
   if(!m)return null;return {numbers:m[1].match(/\d{3}/g),lottery:m[2],play:/组/.test(m[3])?'group':'direct',stake:chineseAmount(m[4])*2,count:Number(m[5]),claimed:Number(m[6])};
 }
+function parseAdjacentDansSharedStake(value) {
+  const m=String(value||'').trim().match(/^(福彩|福|体彩|体|排列三|排三|3D)\s*[:：]?\s*((?:\d\s*胆[\s、，,]*){2,10})各(?:打|记|买)?\s*(\d+(?:\.\d+)?|[一二两三四五六七八九十百]+)\s*(倍|元|米|块|毛|角)(?:\s*(?:合计|总计|共计|共)\s*(\d+(?:\.\d+)?)(?:元|米|块)?)?\s*$/i);
+  if(!m)return null;return {lottery:m[1],digits:[...m[2].matchAll(/(\d)\s*胆/g)].map(x=>x[1]),stake:chineseAmount(m[3])*(m[4]==='倍'?10:/毛|角/.test(m[4])?0.1:1),claimed:m[5]==null?'':Number(m[5])};
+}
 function autoCalculateBet(text, allowCompound = true) {
+  const adjacentDans=parseAdjacentDansSharedStake(text);
+  if(adjacentDans)return {amount:Number((adjacentDans.digits.length*adjacentDans.stake*lotteryTargets(adjacentDans.lottery).length).toFixed(2)),claimed:adjacentDans.claimed,confident:true,reasons:[`胆码${adjacentDans.digits.join('、')}各${adjacentDans.stake}元`]};
   const tailCountedList=parseCountedListPlayTotal(text);
   if(tailCountedList){if(tailCountedList.count!==tailCountedList.numbers.length)return {amount:'',claimed:tailCountedList.claimed,confident:false,reasons:[`原报${tailCountedList.count}注，实际${tailCountedList.numbers.length}注`],needs:['请核对号码与注数。']};return {amount:Number((tailCountedList.numbers.length*tailCountedList.stake).toFixed(2)),claimed:tailCountedList.claimed,confident:true,reasons:[`${tailCountedList.count}注${tailCountedList.play==='group'?'组选':'直选'}各${tailCountedList.stake}元`]};}
   const sharedPools=parseSharedGroupPoolHeader(text);
@@ -7835,6 +7841,8 @@ function settleDanTuoParts(entry, lottery, draw, parts) {
 }
 
 function scanEntryForDraw(entry, lottery, draw) {
+  const adjacentDans=parseAdjacentDansSharedStake(entry.original);
+  if(adjacentDans&&/^\d{3}$/.test(draw)){if(!lotteryTargets(adjacentDans.lottery).includes(lottery))return [];return adjacentDans.digits.filter(d=>draw.includes(d)).map((d,i)=>makeWinningEntry(entry,lottery,plays.singleDigit.name,d,adjacentDans.stake,plays.singleDigit.prize/plays.singleDigit.base,i));}
   const tailCountedList=parseCountedListPlayTotal(entry.original);
   if(tailCountedList&&/^\d{3}$/.test(draw)){if(tailCountedList.count!==tailCountedList.numbers.length||!lotteryTargets(tailCountedList.lottery).includes(lottery))return [];const wins=[],set=new Set(draw),sorted=[...draw].sort().join('');for(const n of tailCountedList.numbers){if(tailCountedList.play==='direct'&&n===draw)wins.push(makeWinningEntry(entry,lottery,plays.direct.name,n,tailCountedList.stake,plays.direct.prize/plays.direct.base,wins.length));if(tailCountedList.play==='group'&&set.size>1&&[...n].sort().join('')===sorted){const p=set.size===2?plays.group3:plays.group6;wins.push(makeWinningEntry(entry,lottery,p.name,n,tailCountedList.stake,p.prize/p.base,wins.length));}}return wins;}
   const sharedPools=parseSharedGroupPoolHeader(entry.original);

@@ -157,6 +157,12 @@ assert.deepEqual(api.scanEntryForDraw({id:'t',original:group90Bet,amount:180},'�
 assert.equal(api.scanEntryForDraw({id:'t',original:group90Bet,amount:180},'福彩','100').length,0);
 assert.deepEqual([api.autoCalculateBet('123 456福直2倍2注8元').amount,api.autoCalculateBet('123 456福直2倍2注8元').claimed],[8,8]);
 console.log('PASS counted group list');
+const adjacentDan='福彩:\n1胆6胆各120元';
+assert.equal(api.autoCalculateBet(adjacentDan).amount,240);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:adjacentDan,amount:240},'福彩','161').map(w=>w.stake),[120,120]);
+assert.equal(api.scanEntryForDraw({id:'t',original:adjacentDan,amount:240},'体彩','161').length,0);
+assert.equal(api.autoCalculateBet('体2胆、4胆、9胆各2倍').amount,60);
+console.log('PASS adjacent dan shared stake');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
