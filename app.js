@@ -6573,7 +6573,13 @@ function parseGroup3DirectPool(value) {
   const m=String(value||'').trim().match(/^(福彩|福|体彩|体|排列三|排三|3D)\s*[,，:：]?\s*(\d{2,10})\s*组三\s*(?:单选|直选|直)\s*([零〇一二两三四五六七八九十\d]+)\s*倍\s*(?:(?:合计|总计|共计|共)\s*(\d+(?:\.\d+)?)(?:元|米|块)?)?\s*$/i);
   if(!m)return null;return {lottery:m[1],pool:m[2],times:chineseAmount(m[3]),claimed:m[4]==null?'':Number(m[4]),invalid:new Set(m[2]).size!==m[2].length};
 }
+function parseCountedGroupFormula(value) {
+  const m=String(value||'').trim().match(/^((?:\d{3}[\s、，,.。/;；+＋*\-]+)*\d{3})\s*(福彩|福|体彩|体|排三|排列三|3D)\s*(\d+)\s*注\s*(组选|组|直选|直|单)\s*(\d+(?:\.\d+)?|[零〇一二两三四五六七八九十]+)\s*倍\s*(\d+)\s*[×xX*]\s*(\d+(?:\.\d+)?)\s*[=＝]\s*(\d+(?:\.\d+)?)(?:元|米|块)?\s*$/i);
+  if(!m)return null;return {numbers:m[1].match(/\d{3}/g),lottery:m[2],count:Number(m[3]),play:/组/.test(m[4])?'group':'direct',stake:chineseAmount(m[5])*2,formulaCount:Number(m[6]),formulaStake:Number(m[7]),claimed:Number(m[8])};
+}
 function autoCalculateBet(text, allowCompound = true) {
+  const countedFormula=parseCountedGroupFormula(text);
+  if(countedFormula){if(countedFormula.count!==countedFormula.numbers.length||countedFormula.formulaCount!==countedFormula.count||countedFormula.formulaStake!==countedFormula.stake)return {amount:'',claimed:countedFormula.claimed,confident:false,reasons:['号码注数、倍数与原文算式不一致'],needs:['请核对注数和算式。']};return {amount:Number((countedFormula.count*countedFormula.stake).toFixed(2)),claimed:countedFormula.claimed,confident:true,reasons:[`${countedFormula.count}注${countedFormula.play==='group'?'组选':'直选'}各${countedFormula.stake}元`]};}
   const group3Direct=parseGroup3DirectPool(text);
   if(group3Direct){if(group3Direct.invalid)return {amount:'',claimed:group3Direct.claimed,confident:false,reasons:['组三单选号包含重复数字'],needs:['请核对号码。']};const n=group3Direct.pool.length,count=n*(n-1)*3;return {amount:Number((count*group3Direct.times*2*lotteryTargets(group3Direct.lottery).length).toFixed(2)),claimed:group3Direct.claimed,confident:true,reasons:[`${n}码组三全排列${count}注，每注${group3Direct.times*2}元`]};}
   const mixedRows=parseBasicFlyGroupRows(text);
@@ -7863,6 +7869,8 @@ function settleDanTuoParts(entry, lottery, draw, parts) {
 }
 
 function scanEntryForDraw(entry, lottery, draw) {
+  const countedFormula=parseCountedGroupFormula(entry.original);
+  if(countedFormula&&/^\d{3}$/.test(draw)){if(countedFormula.count!==countedFormula.numbers.length||countedFormula.formulaCount!==countedFormula.count||countedFormula.formulaStake!==countedFormula.stake||!lotteryTargets(countedFormula.lottery).includes(lottery))return [];const wins=[],set=new Set(draw),sorted=[...draw].sort().join('');for(const n of countedFormula.numbers){if(countedFormula.play==='direct'&&n===draw)wins.push(makeWinningEntry(entry,lottery,plays.direct.name,n,countedFormula.stake,plays.direct.prize/plays.direct.base,wins.length));if(countedFormula.play==='group'&&set.size>1&&[...n].sort().join('')===sorted){const p=set.size===2?plays.group3:plays.group6;wins.push(makeWinningEntry(entry,lottery,p.name,n,countedFormula.stake,p.prize/p.base,wins.length));}}return wins;}
   const group3Direct=parseGroup3DirectPool(entry.original);
   if(group3Direct&&/^\d{3}$/.test(draw)){if(group3Direct.invalid||!lotteryTargets(group3Direct.lottery).includes(lottery))return [];const digits=new Set(draw);if(digits.size!==2||![...digits].every(d=>group3Direct.pool.includes(d)))return [];return [makeWinningEntry(entry,lottery,plays.direct.name,draw,group3Direct.times*2,plays.direct.prize/plays.direct.base,0)];}
   const mixedRows=parseBasicFlyGroupRows(entry.original);
