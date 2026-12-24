@@ -148,6 +148,15 @@ assert.equal(api.scanEntryForDraw({id:'t',original:emojiGroups,amount:60},'体�
 console.log('PASS shared group header and emoji');
 for(const [s,amount] of [['福豹子全包10米',10],['福豹子全包一倍',20],['体豹子全包10元',10],['体豹子全包2倍',40]]) {assert.equal(api.autoCalculateBet(s).amount,amount);const lottery=s.startsWith('体')?'体彩':'福彩';assert.deepEqual(api.scanEntryForDraw({id:'t',original:s,amount},lottery,'777').map(w=>w.stake),[amount]);assert.equal(api.scanEntryForDraw({id:'t',original:s,amount},lottery,'778').length,0);}
 console.log('PASS leopard pack money and multipliers');
+const group90='001 ,002 ,003 ,004 ,005 ,006 ,007 ,008 ,009 ,011 ,022 ,033 ,044 ,055 ,066 ,077 ,088 ,099 ,112 ,113 ,114 ,115 ,116 ,117 ,118 ,119 ,122 ,133 ,144 ,155 ,166 ,177 ,188 ,199 ,223 ,224 ,225 ,226 ,227 ,228 ,229 ,233 ,244 ,255 ,266 ,277 ,288 ,299 ,334 ,335 ,336 ,337 ,338 ,339 ,344 ,355 ,366 ,377 ,388 ,399 ,445 ,446 ,447 ,448 ,449 ,455 ,466 ,477 ,488 ,499 ,556 ,557 ,558 ,559 ,566 ,577 ,588 ,599 ,667 ,668 ,669 ,677 ,688 ,699 ,778 ,779 ,788 ,799 ,889 ,899';
+const group90Bet=group90+'体组一倍，90注180元';
+assert.equal(group90.match(/\d{3}/g).length,90);
+assert.deepEqual([api.autoCalculateBet(group90Bet).amount,api.autoCalculateBet(group90Bet).claimed],[180,180]);
+assert.equal(api.autoCalculateBet(group90Bet.replace('90注','91注')).confident,false);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:group90Bet,amount:180},'体彩','100').map(w=>w.stake),[2]);
+assert.equal(api.scanEntryForDraw({id:'t',original:group90Bet,amount:180},'福彩','100').length,0);
+assert.deepEqual([api.autoCalculateBet('123 456福直2倍2注8元').amount,api.autoCalculateBet('123 456福直2倍2注8元').claimed],[8,8]);
+console.log('PASS counted group list');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
