@@ -6618,7 +6618,13 @@ function parseTrailingTwoPositionRows(value) {
   for(const line of lines.slice(1,-1)){const m=line.match(/^(百|十|个)位?\s*(\d)\s*(百|十|个)位?\s*(\d)$/);if(!m||m[1]===m[3])return null;const pick=['X','X','X'];pick['百十个'.indexOf(m[1])]=m[2];pick['百十个'.indexOf(m[3])]=m[4];picks.push(pick.join(''));}
   return picks.length?{lottery:tail[1],picks,stake:Number(tail[2]),claimed:tail[4]==null?'':Number(tail[4])}:null;
 }
+function parseListCountPlayFormula(value) {
+  const m=String(value||'').trim().match(/^((?:\d{3}[\s、，,.。/;；+＋*\-]+)*\d{3})\s*(?:合计|共计|计|共)\s*(\d+)\s*注\s*([零〇一二两三四五六七八九十\d]+)\s*(直|单|组选|组)\s*(福彩|福|体彩|体|排三|排列三|3D)\s*(\d+)\s*[×xX*]\s*(\d+(?:\.\d+)?)\s*[=＝]\s*(\d+(?:\.\d+)?)(?:元|米|块)?\s*$/i);
+  if(!m)return null;return {numbers:m[1].match(/\d{3}/g),count:Number(m[2]),stake:chineseAmount(m[3])*2,play:/组/.test(m[4])?'group':'direct',lottery:m[5],formulaCount:Number(m[6]),formulaStake:Number(m[7]),claimed:Number(m[8])};
+}
 function autoCalculateBet(text, allowCompound = true) {
+  const listCountFormula=parseListCountPlayFormula(text);
+  if(listCountFormula){if(listCountFormula.numbers.length!==listCountFormula.count||listCountFormula.formulaCount!==listCountFormula.count||listCountFormula.stake!==listCountFormula.formulaStake)return {amount:'',claimed:listCountFormula.claimed,confident:false,reasons:['号码注数或算式与玩法不符'],needs:['请核对注数、倍数和算式。']};return {amount:Number((listCountFormula.count*listCountFormula.stake).toFixed(2)),claimed:listCountFormula.claimed,confident:true,reasons:[`${listCountFormula.count}注${listCountFormula.play==='direct'?'直选':'组选'}各${listCountFormula.stake}元`]};}
   const positionPairs=parseTrailingTwoPositionRows(text);
   if(positionPairs)return {amount:Number((positionPairs.picks.length*positionPairs.stake*lotteryTargets(positionPairs.lottery).length).toFixed(2)),claimed:positionPairs.claimed,confident:true,reasons:[`${positionPairs.picks.length}组两码定位，各${positionPairs.stake}元`]};
   const danPos=parseBasicDantuoPosition(text);
@@ -7918,6 +7924,8 @@ function settleDanTuoParts(entry, lottery, draw, parts) {
 }
 
 function scanEntryForDraw(entry, lottery, draw) {
+  const listCountFormula=parseListCountPlayFormula(entry.original);
+  if(listCountFormula&&/^\d{3}$/.test(draw)){if(listCountFormula.numbers.length!==listCountFormula.count||listCountFormula.formulaCount!==listCountFormula.count||listCountFormula.stake!==listCountFormula.formulaStake||!lotteryTargets(listCountFormula.lottery).includes(lottery))return [];const wins=[],set=new Set(draw),sorted=[...draw].sort().join('');for(const n of listCountFormula.numbers){if(listCountFormula.play==='direct'&&n===draw)wins.push(makeWinningEntry(entry,lottery,plays.direct.name,n,listCountFormula.stake,plays.direct.prize/plays.direct.base,wins.length));if(listCountFormula.play==='group'&&set.size>1&&[...n].sort().join('')===sorted){const p=set.size===2?plays.group3:plays.group6;wins.push(makeWinningEntry(entry,lottery,p.name,n,listCountFormula.stake,p.prize/p.base,wins.length));}}return wins;}
   const positionPairs=parseTrailingTwoPositionRows(entry.original);
   if(positionPairs&&/^\d{3}$/.test(draw)){if(!lotteryTargets(positionPairs.lottery).includes(lottery))return [];return positionPairs.picks.filter(p=>[...p].every((d,i)=>d==='X'||d===draw[i])).map((p,i)=>makeWinningEntry(entry,lottery,plays.pos2.name,p,positionPairs.stake,plays.pos2.prize/plays.pos2.base,i));}
   const danPos=parseBasicDantuoPosition(entry.original);

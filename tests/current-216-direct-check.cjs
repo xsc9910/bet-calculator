@@ -247,6 +247,15 @@ assert.deepEqual([api.autoCalculateBet(threePos).amount,api.autoCalculateBet(thr
 assert.deepEqual(api.scanEntryForDraw({id:'t',original:threePos,amount:296.5},'体彩','024').map(w=>w.stake),[0.5,0.5]);
 assert.equal(api.scanEntryForDraw({id:'t',original:threePos,amount:296.5},'福彩','024').length,0);
 console.log('PASS trailing shared position stake');
+const list245=`124 126 128 132 134 136 138 142 146 148 152 154 156 158 162 164 168 172 174 176 178 182 184 186 192 194 196 198 214 216 218 231 234 236 238 241 246 248 251 254 256 258 261 264 268 271 274 276 278 281 284 286 291 294 296 298 312 314 316 318 321 324 326 328 341 342 346 348 351 352 354 356 358 361 362 364 368 371 372 374 376 378 381 382 384 386 391 392 394 396 398 412 416 418 421 426 428 431 432 436 438 451 452 456 458 461 462 468 471 472 476 478 481 482 486 491 492 496 498 512 514 516 518 521 524 526 528 531 532 534 536 538 541 542 546 548 561 562 564 568 571 572 574 576 578 581 582 584 586 591 592 594 596 598 612 614 618 621 624 628 631 632 634 638 641 642 648 651 652 654 658 671 672 674 678 681 682 684 691 692 694 698 712 714 716 718 721 724 726 728 731 732 734 736 738 741 742 746 748 751 752 754 756 758 761 762 764 768 781 782 784 786 791 792 794 796 798 812 814 816 821 824 826 831 832 834 836 841 842 846 851 852 854 856 861 862 864 871 872 874 876 891 892 894 896`;
+const bet245=list245+'合计245注一直福245*2=490';
+assert.equal(list245.split(/\s+/).length,245);
+assert.deepEqual([api.autoCalculateBet(bet245).amount,api.autoCalculateBet(bet245).claimed],[490,490]);
+assert.equal(api.autoCalculateBet(bet245.replace('计245注','计246注')).confident,false);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:bet245,amount:490},'福彩','124').map(w=>w.stake),[2]);
+assert.equal(api.scanEntryForDraw({id:'t',original:bet245,amount:490},'福彩','245').length,0);
+assert.equal(api.scanEntryForDraw({id:'t',original:bet245,amount:490},'体彩','124').length,0);
+console.log('PASS list count play formula');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
