@@ -210,6 +210,12 @@ assert.deepEqual(api.scanEntryForDraw({id:'t',original:position4mao,amount:50},'
 assert.equal(api.scanEntryForDraw({id:'t',original:position4mao,amount:50},'福彩','110').length,0);
 assert.equal(api.autoCalculateBet('体百位12357 十位12357 个位04689定位0.5毛').amount,62.5);
 console.log('PASS position mao unit');
+const headerGroups='3D组选，\n016+146+015\n145+124+167\n共6注合12元。';
+assert.deepEqual([api.autoCalculateBet(headerGroups).amount,api.autoCalculateBet(headerGroups).claimed],[12,12]);
+assert.equal(api.autoCalculateBet(headerGroups.replace('6注','7注')).confident,false);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:headerGroups,amount:12},'福彩','610').map(w=>w.stake),[2]);
+assert.equal(api.scanEntryForDraw({id:'t',original:headerGroups,amount:12},'体彩','610').length,0);
+console.log('PASS group header with counted total');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
