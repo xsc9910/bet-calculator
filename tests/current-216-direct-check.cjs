@@ -216,6 +216,11 @@ assert.equal(api.autoCalculateBet(headerGroups.replace('6注','7注')).confident
 assert.deepEqual(api.scanEntryForDraw({id:'t',original:headerGroups,amount:12},'福彩','610').map(w=>w.stake),[2]);
 assert.equal(api.scanEntryForDraw({id:'t',original:headerGroups,amount:12},'体彩','610').length,0);
 console.log('PASS group header with counted total');
+const onePosition='体彩排三     一码定位\n百位   2        2倍\n十位   3         1倍\n个位   8         1倍\n共    40';
+assert.deepEqual([api.autoCalculateBet(onePosition).amount,api.autoCalculateBet(onePosition).claimed],[40,40]);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:onePosition,amount:40},'体彩','238').map(w=>w.stake),[20,10,10]);
+assert.equal(api.scanEntryForDraw({id:'t',original:onePosition,amount:40},'福彩','238').length,0);
+console.log('PASS separate one-position multipliers');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
