@@ -256,6 +256,13 @@ assert.deepEqual(api.scanEntryForDraw({id:'t',original:bet245,amount:490},'福�
 assert.equal(api.scanEntryForDraw({id:'t',original:bet245,amount:490},'福彩','245').length,0);
 assert.equal(api.scanEntryForDraw({id:'t',original:bet245,amount:490},'体彩','124').length,0);
 console.log('PASS list count play formula');
+const both72='福\n619 639 645\n一米直两米组9\n01369组六10\n016二直五组14\n456转圈一米6\n体\n251 254 256\n一米直两米组9\n12456组六10\n512二直五组14\n合计9+10+14+6+9+10+14=72';
+const bothResult=api.autoCalculateBet(both72);assert.deepEqual([bothResult.amount,bothResult.claimed],[72,72]);
+assert.deepEqual(bothResult.calculationAmounts,[9,10,14,6,9,10,14]);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:both72,amount:72},'体彩','512').map(w=>w.stake),[2,10,4,10]);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:both72,amount:72},'福彩','456').map(w=>w.stake),[2,1]);
+assert.equal(api.autoCalculateBet(both72.replace('一米直两米组9','一米直两米组8')).confident,false);
+console.log('PASS lottery scoped basic group rotor');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));

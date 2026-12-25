@@ -6622,7 +6622,28 @@ function parseListCountPlayFormula(value) {
   const m=String(value||'').trim().match(/^((?:\d{3}[\s、，,.。/;；+＋*\-]+)*\d{3})\s*(?:合计|共计|计|共)\s*(\d+)\s*注\s*([零〇一二两三四五六七八九十\d]+)\s*(直|单|组选|组)\s*(福彩|福|体彩|体|排三|排列三|3D)\s*(\d+)\s*[×xX*]\s*(\d+(?:\.\d+)?)\s*[=＝]\s*(\d+(?:\.\d+)?)(?:元|米|块)?\s*$/i);
   if(!m)return null;return {numbers:m[1].match(/\d{3}/g),count:Number(m[2]),stake:chineseAmount(m[3])*2,play:/组/.test(m[4])?'group':'direct',lottery:m[5],formulaCount:Number(m[6]),formulaStake:Number(m[7]),claimed:Number(m[8])};
 }
+function parseLotteryBasicGroupRotorRows(value) {
+  const lines=String(value||'').trim().split(/\r?\n/).map(x=>x.trim()).filter(Boolean);let lottery='',pending=[],rows=[],claimed='';
+  if(!lines.some(x=>/^(?:福彩|福)$/.test(x))||!lines.some(x=>/^(?:体彩|体|排三|排列三)$/.test(x)))return null;
+  for(const line of lines){if(/^(福彩|福|体彩|体|排三|排列三)$/.test(line)){if(pending.length)return null;lottery=line;continue;}
+    const total=line.match(/^(?:合计|共计|总计|共)\s*(?:(?:\d+(?:\.\d+)?\s*[+＋]\s*)+\d+(?:\.\d+)?\s*[=＝]\s*)?(\d+(?:\.\d+)?)(?:元|米|块)?$/);if(total){claimed=Number(total[1]);continue;}
+    if(!lottery)return null;
+    if(/^\d{3}(?:[\s、，,.。/\-]+\d{3})*$/.test(line)){pending.push(...line.match(/\d{3}/g));continue;}
+    let m=line.match(/^([一二两三四五六七八九十\d]+)\s*(元|米|块)\s*直\s*([一二两三四五六七八九十\d]+)\s*(元|米|块)\s*组\s*(\d+(?:\.\d+)?)$/);
+    if(m){if(!pending.length)return null;const direct=chineseAmount(m[1]),group=chineseAmount(m[3]);if(Math.round(pending.length*(direct+group)*100)!==Math.round(Number(m[5])*100))return {incomplete:true,claimed};rows.push({type:'basic',lottery,numbers:pending,direct,group});pending=[];continue;}
+    m=line.match(/^(\d{4,10})\s*组六\s*(\d+(?:\.\d+)?)(?:元|米|块)?$/);
+    if(m){if(pending.length||new Set(m[1]).size!==m[1].length||!plays.group6Multi.prizeBySize[m[1].length])return null;rows.push({type:'pool',lottery,pool:m[1],stake:Number(m[2])});continue;}
+    m=line.match(/^(\d{3})\s*([一二两三四五六七八九十\d]+)\s*直\s*([一二两三四五六七八九十\d]+)\s*组\s*(\d+(?:\.\d+)?)$/);
+    if(m){if(pending.length)return null;const direct=chineseAmount(m[2])*2,group=chineseAmount(m[3])*2;if(direct+group!==Number(m[4]))return {incomplete:true,claimed};rows.push({type:'basic',lottery,numbers:[m[1]],direct,group});continue;}
+    m=line.match(/^(\d{3})\s*转圈\s*([一二两三四五六七八九十\d]+|\d+(?:\.\d+)?)\s*(元|米|块)\s*(\d+(?:\.\d+)?)$/);
+    if(m){if(pending.length||new Set(m[1]).size!==3||chineseAmount(m[2])*6!==Number(m[4]))return {incomplete:true,claimed};rows.push({type:'rotor',lottery,pool:m[1],stake:chineseAmount(m[2])});continue;}
+    return null;
+  }
+  return rows.length&&new Set(rows.map(r=>lotteryTargets(r.lottery).join(','))).size>1&&!pending.length?{rows,claimed}:null;
+}
 function autoCalculateBet(text, allowCompound = true) {
+  const structuredMixed=parseLotteryBasicGroupRotorRows(text);
+  if(structuredMixed){if(structuredMixed.incomplete)return {amount:'',claimed:structuredMixed.claimed,confident:false,reasons:['分段金额与号码不符'],needs:['请核对每段小计。']};const amounts=structuredMixed.rows.map(r=>(r.type==='basic'?r.numbers.length*(r.direct+r.group):r.type==='pool'?r.stake:r.stake*6)*lotteryTargets(r.lottery).length);return {amount:Number(amounts.reduce((a,b)=>a+b,0).toFixed(2)),claimed:structuredMixed.claimed,confident:true,calculationAmounts:amounts,reasons:structuredMixed.rows.map((r,i)=>`${r.lottery}第${i+1}段${amounts[i]}元`)};}
   const listCountFormula=parseListCountPlayFormula(text);
   if(listCountFormula){if(listCountFormula.numbers.length!==listCountFormula.count||listCountFormula.formulaCount!==listCountFormula.count||listCountFormula.stake!==listCountFormula.formulaStake)return {amount:'',claimed:listCountFormula.claimed,confident:false,reasons:['号码注数或算式与玩法不符'],needs:['请核对注数、倍数和算式。']};return {amount:Number((listCountFormula.count*listCountFormula.stake).toFixed(2)),claimed:listCountFormula.claimed,confident:true,reasons:[`${listCountFormula.count}注${listCountFormula.play==='direct'?'直选':'组选'}各${listCountFormula.stake}元`]};}
   const positionPairs=parseTrailingTwoPositionRows(text);
@@ -7924,6 +7945,8 @@ function settleDanTuoParts(entry, lottery, draw, parts) {
 }
 
 function scanEntryForDraw(entry, lottery, draw) {
+  const structuredMixed=parseLotteryBasicGroupRotorRows(entry.original);
+  if(structuredMixed&&/^\d{3}$/.test(draw)){if(structuredMixed.incomplete)return [];const wins=[],set=new Set(draw),sorted=[...draw].sort().join('');for(const r of structuredMixed.rows){if(!lotteryTargets(r.lottery).includes(lottery))continue;if(r.type==='basic'){for(const n of r.numbers){if(n===draw)wins.push(makeWinningEntry(entry,lottery,plays.direct.name,n,r.direct,plays.direct.prize/plays.direct.base,wins.length));if(set.size>1&&[...n].sort().join('')===sorted){const p=set.size===2?plays.group3:plays.group6;wins.push(makeWinningEntry(entry,lottery,p.name,n,r.group,p.prize/p.base,wins.length));}}}else if(r.type==='pool'&&set.size===3&&[...set].every(d=>r.pool.includes(d)))wins.push(makeWinningEntry(entry,lottery,plays.group6Multi.name,r.pool,r.stake,plays.group6Multi.prizeBySize[r.pool.length]/plays.group6Multi.base,wins.length));else if(r.type==='rotor'&&set.size===3&&[...r.pool].sort().join('')===sorted)wins.push(makeWinningEntry(entry,lottery,plays.direct.name,draw,r.stake,plays.direct.prize/plays.direct.base,wins.length));}return wins;}
   const listCountFormula=parseListCountPlayFormula(entry.original);
   if(listCountFormula&&/^\d{3}$/.test(draw)){if(listCountFormula.numbers.length!==listCountFormula.count||listCountFormula.formulaCount!==listCountFormula.count||listCountFormula.stake!==listCountFormula.formulaStake||!lotteryTargets(listCountFormula.lottery).includes(lottery))return [];const wins=[],set=new Set(draw),sorted=[...draw].sort().join('');for(const n of listCountFormula.numbers){if(listCountFormula.play==='direct'&&n===draw)wins.push(makeWinningEntry(entry,lottery,plays.direct.name,n,listCountFormula.stake,plays.direct.prize/plays.direct.base,wins.length));if(listCountFormula.play==='group'&&set.size>1&&[...n].sort().join('')===sorted){const p=set.size===2?plays.group3:plays.group6;wins.push(makeWinningEntry(entry,lottery,p.name,n,listCountFormula.stake,p.prize/p.base,wins.length));}}return wins;}
   const positionPairs=parseTrailingTwoPositionRows(entry.original);
