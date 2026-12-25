@@ -242,6 +242,11 @@ assert.equal(api.scanEntryForDraw({id:'t',original:tenBlocks,amount:250},'体彩
 const htmlTen=tenBlocks.replace('383 388','&#x20;383 388').replace('272 277\n直1','&#x20;272 277\n直1');
 assert.equal(api.autoCalculateBet(htmlTen).amount,250);
 console.log('PASS mixed fly and inline basic subtotals');
+const threePos='体彩\n百位01568\n十位23479\n个位02468\n体彩\n百位01568\n十位23479\n个位01568\n体彩\n百位0156827\n十位2347968\n个位0145689五毛\n共296';
+assert.deepEqual([api.autoCalculateBet(threePos).amount,api.autoCalculateBet(threePos).claimed],[296.5,296]);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:threePos,amount:296.5},'体彩','024').map(w=>w.stake),[0.5,0.5]);
+assert.equal(api.scanEntryForDraw({id:'t',original:threePos,amount:296.5},'福彩','024').length,0);
+console.log('PASS trailing shared position stake');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));

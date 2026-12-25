@@ -6540,7 +6540,7 @@ function parseCountedBasicTail(value) {
   return m?{lottery:m[1],numbers:m[2].match(/\d{3}/g),direct:chineseAmount(m[3])*2,group:chineseAmount(m[4])*2,count:Number(m[5]),claimed:Number(m[6])}:null;
 }
 function parseSharedPositionRows(text) {
-  const value=String(text||'').trim(),tail=value.match(/全(?:打|买|记)?\s*([零〇一二两三四五六七八九十]+|\d+(?:\.\d+)?)\s*(毛|角|元|米|块|倍)\s*(?:[,，。]\s*)?(?:(?:合计|总计|共计|共)\s*(\d+(?:\.\d+)?)(?:元|米|块)?)?\s*$/);
+  const value=String(text||'').trim(),tail=value.match(/(?:全(?:打|买|记)?)?\s*([零〇一二两三四五六七八九十]+|\d+(?:\.\d+)?)\s*(毛|角|元|米|块|倍)\s*(?:[,，。]\s*)?(?:(?:合计|总计|共计|共)\s*(\d+(?:\.\d+)?)(?:元|米|块)?)?\s*$/);
   if(!tail)return null;
   let body=value.slice(0,tail.index).trim(), rows=[];
   const re=/^(福彩体彩|福体|福彩|福|体彩|体|排列三|排三|3D)\s*百位?\s*(\d+)\s*十位?\s*(\d+)\s*个位?\s*(\d+)\s*/i;
