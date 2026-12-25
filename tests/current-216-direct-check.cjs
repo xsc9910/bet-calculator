@@ -196,6 +196,14 @@ assert.equal(api.autoCalculateBet(group40.replace('40*4','40*3')).confident,fals
 assert.deepEqual(api.scanEntryForDraw({id:'t',original:group40,amount:160},'体彩','200').map(w=>w.stake),[4]);
 assert.equal(api.scanEntryForDraw({id:'t',original:group40,amount:160},'福彩','200').length,0);
 console.log('PASS counted group formula');
+const matrix='第一组\n百位0156百位0156百位0156\n十位0156十位789  十位789\n个位789 个位789 个位0156\n4×4×3=4.8\n4×3×3=3.6\n4×3×4=4.8\n4.8+3.6+4.8=13.2\n\n第二组\n百位0156百位0156百位0156\n十位0156十位234 十位234\n个位234 个位234 个位0156\n4×4×3=4.8\n4×3×3=3.6\n4×3×4=4.8\n4.8+3.6+4.8=13.2\n\n第三组\n百位789 百位789 百位789\n十位789 十位0156 十位0156\n个位0156 个位0156 个位789\n3×3×4=3.6\n3×4×4=4.8\n3×4×3=3.6\n4.8+3.6+3.6=12\n\n第四组\n百位789 百位789 百位789\n十位789 十位234 十位234\n个位234 个位234 个位789\n3×3×3=2.7\n3×3×3=2.7\n3×3×3=2.7\n2.7+2.7+2.7=8.1\n\n第五组\n百位234 百位234 百位234\n十位234 十位0156 十位0156\n个位0156 个位0156 个位234\n3×3×4=3.6\n3×4×4=4.8\n3×4×3=3.6\n4.8+3.6+3.6=12\n\n第六组\n百位234 百位234 百位234\n十位234十位789十位789\n个位789 个位789个位234\n3×3×3=2.7\n3×3×3=2.7\n3×3×3=2.7\n2.7+2.7+2.7=8.1\n都是福\n全部打0.1米\n13.2+13.2+12+8.1+12+8.1=66.6';
+const matrixResult=api.autoCalculateBet(matrix);
+assert.deepEqual([matrixResult.amount,matrixResult.claimed],[66.6,66.6]);
+assert.deepEqual(matrixResult.calculationAmounts,[13.2,13.2,12,8.1,12,8.1]);
+assert.equal(api.autoCalculateBet(matrix.replace('4×4×3=4.8','4×4×3=4.9')).confident,false);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:matrix,amount:66.6},'福彩','078').map(w=>w.stake),[0.1]);
+assert.equal(api.scanEntryForDraw({id:'t',original:matrix,amount:66.6},'体彩','078').length,0);
+console.log('PASS horizontal position matrices');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
