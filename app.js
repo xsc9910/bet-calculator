@@ -6020,6 +6020,10 @@ function parseRepeatedBasicBlocks(value) {
   const stake=(n,u)=>chineseAmount(n)*(u==='倍'||(!u&&!n.includes('.'))?2:/毛|角/.test(u||'')?0.1:1);
   for(let line of lines){
     if(header.test(line)){if(numbers.length)return {incomplete:true,claimed};lottery=line;continue;}
+    const fly=line.match(/^(福彩|福|体彩|体|排列三|排三)?\s*(\d{2}(?:[.。、,，/\s-]+\d{2})*)\s*(?:双飞|飞)\s*(\d+(?:\.\d+)?)\s*(元|米|块)(?:\s*(?:合计|共计|共)\s*(\d+(?:\.\d+)?)(?:元|米|块)?)?$/);
+    if(fly){if(numbers.length)return {incomplete:true,claimed};lottery=fly[1]||lottery;if(!lottery)return {incomplete:true,claimed};parts.push({lottery,numbers:[],direct:0,group:0,flies:fly[2].match(/\d{2}/g),flyStake:Number(fly[3]),subtotal:fly[5]==null?null:Number(fly[5])});continue;}
+    const inline=line.match(/^(福彩|福|体彩|体|排列三|排三)?\s*(\d{3}(?:[\s、，,.。/\-]+\d{3})*)[\s、，,.。/\-]*((?:直|单).+)$/);
+    if(inline){if(inline[1])lottery=inline[1];if(!lottery)return {incomplete:true,claimed};numbers.push(...inline[2].match(/\d{3}/g));line=inline[3];}
     const leopard=line.match(/^(福彩|福|体彩|体|排三|排列三)?\s*豹子\s*(\d+(?:\.\d+)?|一|二|两|三)\s*(元|米|块)\s*(?:合计|共计|共)\s*(\d+(?:\.\d+)?)(?:元|米|块)?$/);
     if(leopard&&!numbers.length){const unit=chineseAmount(leopard[2]);parts.push({lottery:leopard[1]||lottery,numbers:[],direct:0,group:0,leopard:unit*10,subtotal:Number(leopard[4])});continue;}
     const sumFormula = line.match(/^(?:合计|总计|共计|一共|共)\s*[:：]?\s*(\d+(?:\.\d+)?(?:\s*[+＋]\s*\d+(?:\.\d+)?)+)\s*[=＝]\s*\d+(?:\.\d+)?\s*(?:元|米|块)?$/);
@@ -6028,7 +6032,8 @@ function parseRepeatedBasicBlocks(value) {
       continue;
     }
     if(/^(?:合计|总计|共计|一共|共)\s*[:：]?\s*(?:\d+(?:\.\d+)?\s*[+＋×*]\s*)*\d+(?:\.\d+)?(?:\s*[=＝]\s*\d+(?:\.\d+)?)?\s*(?:元|米|块)?$/.test(line))continue;
-    if(/^\d{3}(?:[\s、，,.。/\-]+\d{3})*[\s、，,.。/\-]*$/.test(line)){if(!lottery)return {incomplete:true,claimed};numbers.push(...line.match(/\d{3}/g));continue;}
+    const numberLine=line.match(/^(福彩|福|体彩|体|排列三|排三)?\s*(\d{3}(?:[\s、，,.。/\-]+\d{3})*)[\s、，,.。/\-]*$/);
+    if(numberLine){if(numberLine[1])lottery=numberLine[1];if(!lottery)return {incomplete:true,claimed};numbers.push(...numberLine[2].match(/\d{3}/g));continue;}
     const subtotal=line.match(/(?:合计|总计|共计|共)\s*(?:(?:\d+(?:\.\d+)?\s*[+＋×*]\s*)+\d+(?:\.\d+)?\s*[=＝]\s*)?(\d+(?:\.\d+)?)\s*(?:元|米|块)?\s*$/);
     if(subtotal)line=line.slice(0,subtotal.index).trim();
     let m=line.match(new RegExp(`^(?:直组|单组|组直|组单)\\s*(?:各)?\\s*${amount}$`));
@@ -6819,13 +6824,13 @@ function autoCalculateBet(text, allowCompound = true) {
     const calculationAmounts = [];
     let amount = 0;
     const reasons = parts.map((part, index) => {
-      const subtotal = Number(((part.leopard ?? part.numbers.length * (part.direct + part.group)) * lotteryTargets(part.lottery).length).toFixed(2));
+      const subtotal = Number(((part.leopard ?? (part.flies ? part.flies.length*part.flyStake : part.numbers.length * (part.direct + part.group))) * lotteryTargets(part.lottery).length).toFixed(2));
       calculationAmounts.push(subtotal);
       amount += subtotal;
       const difference = part.subtotal === null ? 0 : Number((part.subtotal - subtotal).toFixed(2));
       const comparison = part.subtotal === null ? '' : `，原报小计${money(part.subtotal)}元`;
       const warning = difference ? `（不符，原报${difference > 0 ? '多' : '少'}${money(Math.abs(difference))}元）` : '';
-      return part.leopard != null ? `第${index + 1}段${part.lottery}豹子全包，共${money(subtotal)}元${comparison}${warning}` : `第${index + 1}段${part.lottery}${part.numbers.length}个号码各直${part.direct}元组${part.group}元，共${money(subtotal)}元${comparison}${warning}`;
+      return part.leopard != null ? `第${index + 1}段${part.lottery}豹子全包，共${money(subtotal)}元${comparison}${warning}` : part.flies ? `第${index + 1}段${part.lottery}${part.flies.length}组双飞各${part.flyStake}元，共${money(subtotal)}元${comparison}${warning}` : `第${index + 1}段${part.lottery}${part.numbers.length}个号码各直${part.direct}元组${part.group}元，共${money(subtotal)}元${comparison}${warning}`;
     });
     if (reportedAddends.length && parts.every(part => part.subtotal !== null)) {
       const unmatchedSubtotals = parts.map(part => part.subtotal);
@@ -8100,7 +8105,7 @@ function scanEntryForDraw(entry, lottery, draw) {
   const repeatedBasic=parseRepeatedBasicBlocks(original);
   if(repeatedBasic&&/^\d{3}$/.test(draw)){
     if(repeatedBasic.incomplete)return [];const wins=[],size=new Set(draw).size,sorted=[...draw].sort().join('');
-    for(const p of repeatedBasic.parts){if(!lotteryTargets(p.lottery).includes(lottery))continue;if(p.leopard!=null && size===1)wins.push(makeWinningEntry(entry,lottery,plays.leopardPack.name,draw,p.leopard,plays.leopardPack.prize/plays.leopardPack.base,wins.length));for(const n of p.numbers){
+    for(const p of repeatedBasic.parts){if(!lotteryTargets(p.lottery).includes(lottery))continue;if(p.leopard!=null && size===1)wins.push(makeWinningEntry(entry,lottery,plays.leopardPack.name,draw,p.leopard,plays.leopardPack.prize/plays.leopardPack.base,wins.length));if(p.flies)for(const fly of p.flies)if([...fly].every(d=>draw.includes(d)))wins.push(makeWinningEntry(entry,lottery,plays.doubleFly.name,fly,p.flyStake,plays.doubleFly.prize/plays.doubleFly.base,wins.length));for(const n of p.numbers){
       if(n===draw)wins.push(makeWinningEntry(entry,lottery,plays.direct.name,n,p.direct,plays.direct.prize/plays.direct.base,wins.length));
       if(size>1&&[...n].sort().join('')===sorted){const play=size===2?plays.group3:plays.group6;wins.push(makeWinningEntry(entry,lottery,play.name,n,p.group,play.prize/play.base,wins.length));}
     }}return wins;

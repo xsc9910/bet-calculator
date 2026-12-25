@@ -1,7 +1,7 @@
 const fs=require('fs');
 const el=()=>({value:'',checked:false,options:[],style:{},classList:{add(){},remove(){},toggle(){}},addEventListener(){},setAttribute(){},append(){},replaceChildren(){},querySelectorAll(){return []}});
 const assert=require('assert/strict');
-const api=Function('localStorage','document','confirm','navigator',fs.readFileSync('app.js','utf8')+';return {autoCalculateBet,scanEntryForDraw,calculateActualNoteCount};')({getItem(){return null},setItem(){}},{getElementById:el,querySelectorAll(){return []},createElement:el},()=>false,{});
+const api=Function('localStorage','document','confirm','navigator',fs.readFileSync('app.js','utf8')+';return {autoCalculateBet,scanEntryForDraw,calculateActualNoteCount,normalizeBasicPlayColloquialisms,normalizeChatDanDrag,normalizeAuditNotation,parseRepeatedBasicBlocks};')({getItem(){return null},setItem(){}},{getElementById:el,querySelectorAll(){return []},createElement:el},()=>false,{});
 const numbers=`066 068 069 086 088 089 096 098 099 166 168 169 186 188 189 196 198 199 266 268 269 286 288 289 296 298 299 366 368 369 386 388 389 396 398 399 466 468 469 486 488 489 496 498 499 566 568 569 586 588 589 596 598 599 606 608 609 616 618 619 626 628 629 636 638 639 646 648 649 656 658 659 660 661 662 663 664 665 666 667 668 669 676 678 679 680 681 682 683 684 685 686 687 688 689 690 691 692 693 694 695 696 697 698 699 766 768 769 786 788 789 796 798 799 806 808 809 816 818 819 826 828 829 836 838 839 846 848 849 856 858 859 860 861 862 863 864 865 866 867 868 869 876 878 879 880 881 882 883 884 885 886 887 888 889 890 891 892 893 894 895 896 897 898 899 906 908 909 916 918 919 926 928 929 936 938 939 946 948 949 956 958 959 960 961 962 963 964 965 966 967 968 969 976 978 979 980 981 982 983 984 985 986 987 988 989 990 991 992 993 994 995 996 997 998 999`;
 const text=numbers+'\n福-直216*0.4=86.4';
 assert.equal(numbers.split(/\s+/).length,216);
@@ -233,6 +233,15 @@ assert.deepEqual(api.scanEntryForDraw({id:'t',original:pairPos,amount:60},'福�
 assert.deepEqual(api.scanEntryForDraw({id:'t',original:pairPos,amount:60},'福彩','140').map(w=>w.stake),[30]);
 assert.equal(api.scanEntryForDraw({id:'t',original:pairPos,amount:60},'体彩','145').length,0);
 console.log('PASS shared two-position rows');
+const tenBlocks='福\n383 388 393 399 839直1米组2米合计15\n福38.39飞20米合计40\n福\n380.385.387.390.395.397\n直1米组2米合计18\n福\n200 202 211 212 242 244 272 277 292 299 300 303 311 313 343 344 373 377 393 399\n直组5毛合计20\n福\n272 277\n直1米组2米合计12\n福\n163 183 193 197 361 363 364 366 367 368 369 381 384 386 391 394 396 463 483 493 497 729 763 769 791 792 794 796\n直1米组2米合计28*3=84\n福\n371 374\n直1米组1米合计4\n福\n173 179 279 473 479\n直1米组2米合计15\n福\n610 630 640 670 840\n245 275 675 835 845 935 945\n直1米组2米合计12*3=36\n福311 313 312.316.317.319.\n直1米组1米合计12\n合计12+36+15+4+84+12+20+18+40+15=256';
+const tenResult=api.autoCalculateBet(tenBlocks);
+assert.deepEqual([tenResult.amount,tenResult.claimed],[250,256]);
+assert.deepEqual(tenResult.calculationAmounts,[15,40,18,20,6,84,4,15,36,12]);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:tenBlocks,amount:250},'福彩','383').map(w=>w.stake),[1,2,20]);
+assert.equal(api.scanEntryForDraw({id:'t',original:tenBlocks,amount:250},'体彩','383').length,0);
+const htmlTen=tenBlocks.replace('383 388','&#x20;383 388').replace('272 277\n直1','&#x20;272 277\n直1');
+assert.equal(api.autoCalculateBet(htmlTen).amount,250);
+console.log('PASS mixed fly and inline basic subtotals');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
