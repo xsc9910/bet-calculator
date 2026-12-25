@@ -221,6 +221,12 @@ assert.deepEqual([api.autoCalculateBet(onePosition).amount,api.autoCalculateBet(
 assert.deepEqual(api.scanEntryForDraw({id:'t',original:onePosition,amount:40},'体彩','238').map(w=>w.stake),[20,10,10]);
 assert.equal(api.scanEntryForDraw({id:'t',original:onePosition,amount:40},'福彩','238').length,0);
 console.log('PASS separate one-position multipliers');
+const danPos='福483.489单组6元\n组六胆拖\n4拖3689。10元\n两码定位48＊。10元\n共44';
+assert.deepEqual([api.autoCalculateBet(danPos).amount,api.autoCalculateBet(danPos).claimed],[44,44]);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:danPos,amount:44},'福彩','483').map(w=>w.stake),[6,6,10,10]);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:danPos,amount:44},'福彩','482').map(w=>w.stake),[10]);
+assert.equal(api.scanEntryForDraw({id:'t',original:danPos,amount:44},'体彩','483').length,0);
+console.log('PASS basic dantuo position');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));

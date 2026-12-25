@@ -6601,7 +6601,13 @@ function parseGroupHeaderCountAndTotal(value) {
   const m=String(value||'').trim().match(/^(福彩|福|体彩|体|排列三|排三|3D)\s*(?:组选|组)\s*[,，:：]?\s*((?:\d{3}[\s、，,.。/+＋\-]+)*\d{3})\s*(?:共|合计|计)\s*(\d+)\s*注\s*(?:合计|共计|总计|合|共)\s*(\d+(?:\.\d+)?)\s*(?:元|米|块)?\s*[。.]?$/i);
   return m?{lottery:m[1],numbers:m[2].match(/\d{3}/g),count:Number(m[3]),claimed:Number(m[4])}:null;
 }
+function parseBasicDantuoPosition(value) {
+  const m=String(value||'').trim().match(/^(福彩|福|体彩|体|排列三|排三|3D)\s*((?:\d{3}[.。、,，/\s-]+)*\d{3})\s*(?:单组|直组|组单|组直)\s*(\d+(?:\.\d+)?)\s*(?:元|米|块)\s*组六胆拖\s*(\d)\s*拖\s*(\d{2,9})\s*[.。、,，]?\s*(\d+(?:\.\d+)?)\s*(?:元|米|块)\s*两码定位\s*(\d{2}[＊*Xx]|\d[＊*Xx]\d|[＊*Xx]\d{2})\s*[.。、,，]?\s*(\d+(?:\.\d+)?)\s*(?:元|米|块)\s*(?:(?:合计|总计|共计|共)\s*(\d+(?:\.\d+)?)(?:元|米|块)?)?\s*$/i);
+  if(!m)return null;const digits=m[4]+m[5];if(new Set(digits).size!==digits.length||!plays.group6Dan.prizeBySize[digits.length])return null;return {lottery:m[1],numbers:m[2].match(/\d{3}/g),basic:Number(m[3]),dan:m[4],drag:m[5],danStake:Number(m[6]),position:m[7].replace(/[＊*]/g,'X').toUpperCase(),positionStake:Number(m[8]),claimed:m[9]==null?'':Number(m[9])};
+}
 function autoCalculateBet(text, allowCompound = true) {
+  const danPos=parseBasicDantuoPosition(text);
+  if(danPos)return {amount:Number(((danPos.numbers.length*danPos.basic*2+danPos.danStake+danPos.positionStake)*lotteryTargets(danPos.lottery).length).toFixed(2)),claimed:danPos.claimed,confident:true,reasons:[`${danPos.numbers.length}个号码直组各${danPos.basic}元，胆拖${danPos.danStake}元，两码定位${danPos.positionStake}元`]};
   const groupHeaderCount=parseGroupHeaderCountAndTotal(text);
   if(groupHeaderCount){if(groupHeaderCount.numbers.length!==groupHeaderCount.count)return {amount:'',claimed:groupHeaderCount.claimed,confident:false,reasons:[`原报${groupHeaderCount.count}注，实际${groupHeaderCount.numbers.length}注`],needs:['请核对号码数量。']};return {amount:groupHeaderCount.count*2,claimed:groupHeaderCount.claimed,confident:true,reasons:[`${groupHeaderCount.count}注组选，每注一倍2元`]};}
   const matrix=parseHorizontalPositionMatrices(text);
@@ -7897,6 +7903,8 @@ function settleDanTuoParts(entry, lottery, draw, parts) {
 }
 
 function scanEntryForDraw(entry, lottery, draw) {
+  const danPos=parseBasicDantuoPosition(entry.original);
+  if(danPos&&/^\d{3}$/.test(draw)){if(!lotteryTargets(danPos.lottery).includes(lottery))return [];const wins=[],set=new Set(draw),sorted=[...draw].sort().join('');for(const n of danPos.numbers){if(n===draw)wins.push(makeWinningEntry(entry,lottery,plays.direct.name,n,danPos.basic,plays.direct.prize/plays.direct.base,wins.length));if(set.size>1&&[...n].sort().join('')===sorted){const p=set.size===2?plays.group3:plays.group6;wins.push(makeWinningEntry(entry,lottery,p.name,n,danPos.basic,p.prize/p.base,wins.length));}}if(set.size===3&&draw.includes(danPos.dan)&&[...set].every(d=>(danPos.dan+danPos.drag).includes(d)))wins.push(makeWinningEntry(entry,lottery,plays.group6Dan.name,`${danPos.dan}拖${danPos.drag}`,danPos.danStake,plays.group6Dan.prizeBySize[1+danPos.drag.length]/plays.group6Dan.base,wins.length));if([...danPos.position].every((d,i)=>d==='X'||d===draw[i]))wins.push(makeWinningEntry(entry,lottery,plays.pos2.name,danPos.position,danPos.positionStake,plays.pos2.prize/plays.pos2.base,wins.length));return wins;}
   const groupHeaderCount=parseGroupHeaderCountAndTotal(entry.original);
   if(groupHeaderCount&&/^\d{3}$/.test(draw)){if(groupHeaderCount.numbers.length!==groupHeaderCount.count||!lotteryTargets(groupHeaderCount.lottery).includes(lottery))return [];const wins=[],set=new Set(draw),sorted=[...draw].sort().join('');if(set.size<2)return wins;const p=set.size===2?plays.group3:plays.group6;for(const n of groupHeaderCount.numbers)if([...n].sort().join('')===sorted)wins.push(makeWinningEntry(entry,lottery,p.name,n,2,p.prize/p.base,wins.length));return wins;}
   const matrix=parseHorizontalPositionMatrices(entry.original);
