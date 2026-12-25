@@ -204,6 +204,12 @@ assert.equal(api.autoCalculateBet(matrix.replace('4×4×3=4.8','4×4×3=4.9')).c
 assert.deepEqual(api.scanEntryForDraw({id:'t',original:matrix,amount:66.6},'福彩','078').map(w=>w.stake),[0.1]);
 assert.equal(api.scanEntryForDraw({id:'t',original:matrix,amount:66.6},'体彩','078').length,0);
 console.log('PASS horizontal position matrices');
+const position4mao='体百位12357\n&#x20; 十位12357\n&#x20; 个位04689定位4毛合计50';
+assert.deepEqual([api.autoCalculateBet(position4mao).amount,api.autoCalculateBet(position4mao).claimed],[50,50]);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:position4mao,amount:50},'体彩','110').map(w=>w.stake),[0.4]);
+assert.equal(api.scanEntryForDraw({id:'t',original:position4mao,amount:50},'福彩','110').length,0);
+assert.equal(api.autoCalculateBet('体百位12357 十位12357 个位04689定位0.5毛').amount,62.5);
+console.log('PASS position mao unit');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));

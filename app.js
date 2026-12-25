@@ -6413,6 +6413,7 @@ function normalizeStandaloneGroupAmount(text) {
 }
 
 function normalizeBasicPlayColloquialisms(text) {
+  text = String(text || '').replace(/((?:个|个位)\s*\d+)\s*定位\s*(\d+(?:\.\d+)?)\s*毛/g, (_,position,price)=>`${position}直${price.includes('.')?Number(price):Number(price)/10}元`);
   text = String(text || '').replace(/((?:直选|直|单)\s*)([零〇一二两三四五六七八九十\d]+)\s*倍\s*共\s*([零〇一二两三四五六七八九十\d]+)\s*倍(?=\s*(?:共|合计|总计|共计)\s*\d)/g, '$1$3倍');
   text = String(text || '').replace(/^\s*((?:福彩|福|体彩|体|排三|排列三|3D)\s*\d{4,10}\s*(?:组六|组三))\s*下\s*(\d+(?:\.\d+)?)(?:元|米|块)?\s*$/gmi, '$1$2元');
   text = String(text || '').replace(/^(福彩|福|体彩|体|排三|排列三)\s*组\s*6\s*(\d{4,10})\s*[=＝]\s*(\d+(?:\.\d+)?)(?:元|米|块)?\s*(?:\r?\n\s*)?(?:(?:合计|总计|共计|合|共)\s*(\d+(?:\.\d+)?)(?:元|米|块)?)?\s*$/gm, (_,lottery,pool,amount,total)=>`${lottery}${pool}组六${amount}元${total==null?'':`合计${total}元`}`);
