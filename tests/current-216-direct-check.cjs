@@ -303,6 +303,12 @@ assert.deepEqual([api.autoCalculateBet(corrected262).amount,api.autoCalculateBet
 assert.deepEqual(api.scanEntryForDraw({id:'t',original:corrected262,amount:1056},'体彩','012').map(w=>w.stake),[4]);
 assert.equal(api.scanEntryForDraw({id:'t',original:bet262,amount:1056},'体彩','012').length,0);
 console.log('PASS count and direct formula mismatch');
+const group1000='1245679体组六1000';
+assert.equal(api.autoCalculateBet(group1000).amount,1000);
+assert.ok(api.scanEntryForDraw({id:'t',original:group1000,amount:1000},'体彩','127').some(w=>w.stake===1000));
+assert.equal(api.scanEntryForDraw({id:'t',original:group1000,amount:1000},'福彩','127').length,0);
+assert.equal(api.autoCalculateBet('12345福组三30').amount,30);
+console.log('PASS postfixed lottery group amount');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));

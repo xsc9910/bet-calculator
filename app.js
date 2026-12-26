@@ -6418,6 +6418,7 @@ function normalizeStandaloneGroupAmount(text) {
 }
 
 function normalizeBasicPlayColloquialisms(text) {
+  text = String(text || '').replace(/^\s*(\d{4,10})\s*(福彩|福|体彩|体|排三|排列三|3D)\s*(组六|组三)\s*(\d+(?:\.\d+)?)(元|米|块)?\s*$/gmi, '$2$1$3$4元');
   text = String(text || '').replace(/((?:个|个位)\s*\d+)\s*定位\s*(\d+(?:\.\d+)?)\s*毛/g, (_,position,price)=>`${position}直${price.includes('.')?Number(price):Number(price)/10}元`);
   text = String(text || '').replace(/((?:直选|直|单)\s*)([零〇一二两三四五六七八九十\d]+)\s*倍\s*共\s*([零〇一二两三四五六七八九十\d]+)\s*倍(?=\s*(?:共|合计|总计|共计)\s*\d)/g, '$1$3倍');
   text = String(text || '').replace(/^\s*((?:福彩|福|体彩|体|排三|排列三|3D)\s*\d{4,10}\s*(?:组六|组三))\s*下\s*(\d+(?:\.\d+)?)(?:元|米|块)?\s*$/gmi, '$1$2元');
