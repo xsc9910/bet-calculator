@@ -319,6 +319,12 @@ assert.deepEqual([api.autoCalculateBet(single39).amount,api.autoCalculateBet(sin
 assert.deepEqual(api.scanEntryForDraw({id:'t',original:single39,amount:39},'福彩','017').map(w=>w.stake),[0.5]);
 assert.equal(api.scanEntryForDraw({id:'t',original:single39,amount:39},'体彩','017').length,0);
 console.log('PASS header basic amount total');
+const defaultGroups='福组六\n01459\n14589各';
+assert.equal(api.autoCalculateBet(defaultGroups).amount,20);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:defaultGroups,amount:20},'福彩','149').map(w=>w.stake),[10,10]);
+assert.equal(api.scanEntryForDraw({id:'t',original:defaultGroups,amount:20},'体彩','149').length,0);
+assert.equal(api.autoCalculateBet('体彩组三\n01234\n45678').amount,20);
+console.log('PASS default group pool multiplier');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
