@@ -6652,7 +6652,7 @@ function parseGroupEqualsRows(value) {
   return rows.length?{rows,claimed}:null;
 }
 function parseSharedLotteryBasicList(value) {
-  const m=String(value||'').trim().match(/^(福彩体彩|福体|福彩|福|体彩|体|排列三|排三|3D)\s*[:：,，]?\s*((?:\d{3}[\s、，,.。/+＋\-]+)*\d{3})\s*([零〇一二两三四五六七八九十\d]+)\s*(?:直|单)\s*([零〇一二两三四五六七八九十\d]+)\s*组\s*(?:合计|总计|共计|合|共)?\s*(\d+(?:\.\d+)?)(?:元|米|块)?\s*$/i);
+  const m=String(value||'').trim().match(/^(福彩体彩|福体|福彩|福|体彩|体|排列三|排三|3D)\s*[:：,，]?\s*((?:\d{3}[\s、，,.。/+＋\-]+)*\d{3})\s*([零〇一二两三四五六七八九十]+|\d+)\s*(?:直|单)\s*([零〇一二两三四五六七八九十]+|\d+)\s*组\s*(?:合计|总计|共计|合|共)?\s*(\d+(?:\.\d+)?)(?:元|米|块)?\s*$/i);
   return m?{lottery:m[1],numbers:m[2].match(/\d{3}/g),direct:chineseAmount(m[3])*2,group:chineseAmount(m[4])*2,claimed:Number(m[5])}:null;
 }
 function parseCountLotteryDirectFormula(value) {

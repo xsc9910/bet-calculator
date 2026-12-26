@@ -338,6 +338,9 @@ assert.deepEqual(api.scanEntryForDraw({id:'t',original:rotate572,amount:572},'�
 assert.deepEqual(api.scanEntryForDraw({id:'t',original:rotate572,amount:572},'体彩','558').map(w=>w.stake),[20]);
 assert.ok(api.autoCalculateBet(rotate572.replace('二倍=96','二倍=95')).reasons.some(r=>r.includes('不符')));
 console.log('PASS scoped fly group and rotations');
+for(const [text,amount,lottery,draw,stakes] of [['福440，044，404一直044一组合计8',8,'福彩','044',[2,2]],['体，324，432一直234一组合计6',6,'体彩','234',[2]]]){assert.equal(api.autoCalculateBet(text).amount,amount);assert.deepEqual(api.scanEntryForDraw({id:'t',original:text,amount},lottery,draw).map(w=>w.stake),stakes);}
+console.log('PASS shared direct with separate group selection');
+assert.equal(api.autoCalculateBet('福123 456 100直100组800').amount,800);
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
