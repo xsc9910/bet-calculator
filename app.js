@@ -6650,7 +6650,13 @@ function parseGroupEqualsRows(value) {
   for(const line of lines){const total=line.match(/^(?:合计|总计|共计|合|共)\s*(\d+(?:\.\d+)?)(?:元|米|块)?$/);if(total){claimed=Number(total[1]);continue;}const m=line.match(/^(福彩|福|体彩|体|排列三|排三|3D)?\s*组\s*([36三六])\s*(\d{3,10})\s*[=＝]\s*(\d+(?:\.\d+)?)(?:元|米|块)?$/i);if(!m)return null;lottery=m[1]||lottery;if(!lottery||new Set(m[3]).size!==m[3].length)return null;const type=/[3三]/.test(m[2])?'group3Multi':'group6Multi',p=plays[type];if(!(p.prizeBySize[m[3].length]||(type==='group6Multi'&&m[3].length===3)))return null;rows.push({lottery,type,pool:m[3],stake:Number(m[4])});}
   return rows.length?{rows,claimed}:null;
 }
+function parseSharedLotteryBasicList(value) {
+  const m=String(value||'').trim().match(/^(福彩体彩|福体|福彩|福|体彩|体|排列三|排三|3D)\s*[:：,，]?\s*((?:\d{3}[\s、，,.。/+＋\-]+)*\d{3})\s*([零〇一二两三四五六七八九十\d]+)\s*(?:直|单)\s*([零〇一二两三四五六七八九十\d]+)\s*组\s*(?:合计|总计|共计|合|共)?\s*(\d+(?:\.\d+)?)(?:元|米|块)?\s*$/i);
+  return m?{lottery:m[1],numbers:m[2].match(/\d{3}/g),direct:chineseAmount(m[3])*2,group:chineseAmount(m[4])*2,claimed:Number(m[5])}:null;
+}
 function autoCalculateBet(text, allowCompound = true) {
+  const sharedLotteryList=parseSharedLotteryBasicList(text);
+  if(sharedLotteryList)return {amount:Number((sharedLotteryList.numbers.length*(sharedLotteryList.direct+sharedLotteryList.group)*lotteryTargets(sharedLotteryList.lottery).length).toFixed(2)),claimed:sharedLotteryList.claimed,confident:true,reasons:[`${sharedLotteryList.numbers.length}个号码各直${sharedLotteryList.direct}元组${sharedLotteryList.group}元，按${lotteryTargets(sharedLotteryList.lottery).join('、')}分别计算`]};
   const equalsGroups=parseGroupEqualsRows(text);
   if(equalsGroups)return {amount:Number(equalsGroups.rows.reduce((s,r)=>s+r.stake*lotteryTargets(r.lottery).length,0).toFixed(2)),claimed:equalsGroups.claimed,confident:true,reasons:equalsGroups.rows.map(r=>`${r.lottery}${r.pool}${r.type==='group3Multi'?'组三':'组六'}${r.stake}元`)};
   const inlineBasicGroup=parseInlineBasicThenGroup(text);
@@ -7958,6 +7964,8 @@ function settleDanTuoParts(entry, lottery, draw, parts) {
 }
 
 function scanEntryForDraw(entry, lottery, draw) {
+  const sharedLotteryList=parseSharedLotteryBasicList(entry.original);
+  if(sharedLotteryList&&/^\d{3}$/.test(draw)){if(!lotteryTargets(sharedLotteryList.lottery).includes(lottery))return [];const wins=[],set=new Set(draw),sorted=[...draw].sort().join('');for(const n of sharedLotteryList.numbers){if(n===draw)wins.push(makeWinningEntry(entry,lottery,plays.direct.name,n,sharedLotteryList.direct,plays.direct.prize/plays.direct.base,wins.length));if(set.size>1&&[...n].sort().join('')===sorted){const p=set.size===2?plays.group3:plays.group6;wins.push(makeWinningEntry(entry,lottery,p.name,n,sharedLotteryList.group,p.prize/p.base,wins.length));}}return wins;}
   const equalsGroups=parseGroupEqualsRows(entry.original);
   if(equalsGroups&&/^\d{3}$/.test(draw)){const wins=[],set=new Set(draw);for(const r of equalsGroups.rows){if(!lotteryTargets(r.lottery).includes(lottery)||set.size!==(r.type==='group3Multi'?2:3)||![...set].every(d=>r.pool.includes(d)))continue;const p=plays[r.type],odds=r.type==='group6Multi'&&r.pool.length===3?plays.group6.prize/plays.group6.base:p.prizeBySize[r.pool.length]/p.base;wins.push(makeWinningEntry(entry,lottery,p.name,r.pool,r.stake,odds,wins.length));}return wins;}
   const inlineBasicGroup=parseInlineBasicThenGroup(entry.original);

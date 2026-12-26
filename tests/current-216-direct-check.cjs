@@ -284,6 +284,11 @@ assert.deepEqual(api.scanEntryForDraw({id:'t',original:equals130,amount:130},'�
 assert.deepEqual(api.scanEntryForDraw({id:'t',original:equals130,amount:130},'福彩','334').map(w=>w.stake),[30]);
 assert.equal(api.scanEntryForDraw({id:'t',original:equals130,amount:130},'体彩','345').length,0);
 console.log('PASS group rows with equals amounts');
+const both40='福体\n712+418+438+882+884\n一直一组40';
+assert.deepEqual([api.autoCalculateBet(both40).amount,api.autoCalculateBet(both40).claimed],[40,40]);
+for(const lottery of ['福彩','体彩'])assert.deepEqual(api.scanEntryForDraw({id:'t',original:both40,amount:40},lottery,'882').map(w=>w.stake),[2,2]);
+assert.equal(api.autoCalculateBet('福体\n123+456\n一直一组16').amount,16);
+console.log('PASS shared lottery basic list');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
