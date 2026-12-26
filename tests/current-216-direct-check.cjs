@@ -331,6 +331,13 @@ assert.equal(api.scanEntryForDraw({id:'t',original:'02356组六',amount:10},'体
 assert.equal(api.autoCalculateBet('体02356组六').amount,10);
 assert.equal(api.autoCalculateBet('02356组六20元').amount,20);
 console.log('PASS default welfare and one multiplier');
+const rotate572='福：双飞 29  24   49 各 20 米=60\n\n423  942  932  439 旋转二倍=96\n249 旋转十倍=120\n\n体：双飞  24  29   49 各 20 米=60\n58 两码组三 20 米=20\n234  239  249  349 旋转二倍=96\n249 旋转十倍=120\n合计：572';
+const rotationResult=api.autoCalculateBet(rotate572);assert.deepEqual([rotationResult.amount,rotationResult.claimed],[572,572]);
+assert.deepEqual(rotationResult.calculationAmounts,[60,96,120,60,20,96,120]);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:rotate572,amount:572},'福彩','249').map(w=>w.stake),[20,20,20,4,20]);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:rotate572,amount:572},'体彩','558').map(w=>w.stake),[20]);
+assert.ok(api.autoCalculateBet(rotate572.replace('二倍=96','二倍=95')).reasons.some(r=>r.includes('不符')));
+console.log('PASS scoped fly group and rotations');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
