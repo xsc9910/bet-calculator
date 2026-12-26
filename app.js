@@ -6664,8 +6664,10 @@ function parseHeaderBasicPriceTotal(value) {
   if(!m)return null;return {lottery:m[1],play:m[2],stake:Number(m[3]),claimed:Number(m[4]),numbers:m[6].match(/\d{3}/g)};
 }
 function parseDefaultGroupPoolHeader(value) {
-  const m=String(value||'').trim().match(/^(福彩|福|体彩|体|排列三|排三|3D)\s*(组六|组三)\s*[:：,，]?\s*((?:\d{4,10}[\s、，,.。/＋+\-]+)*\d{4,10})\s*各?\s*(?:(?:合计|总计|共计|共)\s*(\d+(?:\.\d+)?)(?:元|米|块)?)?\s*$/i);
-  if(!m)return null;const pools=m[3].match(/\d{4,10}/g),type=m[2]==='组六'?'group6Multi':'group3Multi';if(pools.some(p=>new Set(p).size!==p.length||!plays[type].prizeBySize[p.length]))return null;return {lottery:m[1],type,pools,stake:10,claimed:m[4]==null?'':Number(m[4])};
+  const text=String(value||'').trim();
+  let m=text.match(/^(福彩|福|体彩|体|排列三|排三|3D)?\s*(组六|组三)\s*[:：,，]?\s*((?:\d{4,10}[\s、，,.。/＋+\-]+)*\d{4,10})\s*各?\s*(?:(?:合计|总计|共计|共)\s*(\d+(?:\.\d+)?)(?:元|米|块)?)?\s*$/i);
+  if(!m){const suffix=text.match(/^(福彩|福|体彩|体|排列三|排三|3D)?\s*((?:\d{4,10}[\s、，,.。/＋+\-]+)*\d{4,10})\s*(组六|组三)\s*各?\s*$/i);if(!suffix)return null;m=[suffix[0],suffix[1],suffix[3],suffix[2],undefined];}
+  const pools=m[3].match(/\d{4,10}/g),type=m[2]==='组六'?'group6Multi':'group3Multi';if(pools.some(p=>new Set(p).size!==p.length||!plays[type].prizeBySize[p.length]))return null;return {lottery:m[1]||'福彩',type,pools,stake:10,claimed:m[4]==null?'':Number(m[4])};
 }
 function autoCalculateBet(text, allowCompound = true) {
   const defaultGroupPools=parseDefaultGroupPoolHeader(text);
