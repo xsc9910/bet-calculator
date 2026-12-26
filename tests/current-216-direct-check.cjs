@@ -309,6 +309,16 @@ assert.ok(api.scanEntryForDraw({id:'t',original:group1000,amount:1000},'体彩',
 assert.equal(api.scanEntryForDraw({id:'t',original:group1000,amount:1000},'福彩','127').length,0);
 assert.equal(api.autoCalculateBet('12345福组三30').amount,30);
 console.log('PASS postfixed lottery group amount');
+const bet96='福2拖1458组六组5\n03457组六5\n6拖0137组六5\n直组各一米22\n360.760.761.047.045\n547 212.412.812 582\n542\n410 411 414 416 440\n441 444 446 460 461\n464 466 510 511 514\n516 540 541 544 546\n560 561 564 566 610\n611 614 616 640 641\n644 646 660 661 664\n福直0.5=17\n204 245 387 216 683\n036 492 145 963 174\n942 763 258 528 296\n916 348 459 971 938\n679 092 137 195 548\n627 017 835 829 733\n428 867 541 256 392\n891 014 315 367\n福直组0.5=39\n共计96';
+assert.equal(api.autoCalculateBet(bet96).confident,false);
+assert.equal(bet96.split('直组各一米22\n')[1].split('\n福直0.5=17')[0].match(/\d{3}/g).length,46);
+assert.equal(bet96.split('福直0.5=17\n')[1].split('\n福直组0.5=39')[0].match(/\d{3}/g).length,39);
+const single39='福单0.5=39米\n017 047 049 071 074 079 089 094 097 098 107 170 223 225 232 233 235 236 252 253 255 256 263 265 322 323 325 326 332 336 352 356 362 363 365 366 407 409 470 479 490 497 522 523 525 526 532 536 552 562 563 623 625 632 633 635 636 652 653 663 701 704 709 710 740 749 790 794 809 890 904 907 908 940 947 970 974 980';
+assert.equal(single39.match(/(?<!\d)\d{3}(?!\d)/g).length,78);
+assert.deepEqual([api.autoCalculateBet(single39).amount,api.autoCalculateBet(single39).claimed],[39,39]);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:single39,amount:39},'福彩','017').map(w=>w.stake),[0.5]);
+assert.equal(api.scanEntryForDraw({id:'t',original:single39,amount:39},'体彩','017').length,0);
+console.log('PASS header basic amount total');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
