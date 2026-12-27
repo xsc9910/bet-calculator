@@ -6584,7 +6584,7 @@ function parseGroup3DirectPool(value) {
   if(!m)return null;return {lottery:m[1],pool:m[2],times:chineseAmount(m[3]),claimed:m[4]==null?'':Number(m[4]),invalid:new Set(m[2]).size!==m[2].length};
 }
 function parseCountedGroupFormula(value) {
-  const m=String(value||'').trim().match(/^((?:\d{3}[\s、，,.。/;；+＋*\-]+)*\d{3})\s*(福彩|福|体彩|体|排三|排列三|3D)\s*(\d+)\s*注\s*(组选|组|直选|直|单)\s*(\d+(?:\.\d+)?|[零〇一二两三四五六七八九十]+)\s*倍\s*(\d+)\s*[×xX*]\s*(\d+(?:\.\d+)?)\s*[=＝]\s*(\d+(?:\.\d+)?)(?:元|米|块)?\s*$/i);
+  const m=String(value||'').trim().match(/^((?:\d{3}[\s、，,.。/;；+＋*\-]+)*\d{3})\s*(福彩|福|体彩|体|排三|排列三|3D)\s*(\d+)\s*注\s*(组选|组|直选|直|单)\s*(\d+(?:\.\d+)?|[零〇一二两三四五六七八九十]+)\s*倍\s*(?:(?:合计|总计|共计|合|共)\s*)?(\d+)\s*[×xX*]\s*(\d+(?:\.\d+)?)\s*[=＝]\s*(\d+(?:\.\d+)?)(?:元|米|块)?\s*$/i);
   if(!m)return null;return {numbers:m[1].match(/\d{3}/g),lottery:m[2],count:Number(m[3]),play:/组/.test(m[4])?'group':'direct',stake:chineseAmount(m[5])*2,formulaCount:Number(m[6]),formulaStake:Number(m[7]),claimed:Number(m[8])};
 }
 function parseHorizontalPositionMatrices(value) {

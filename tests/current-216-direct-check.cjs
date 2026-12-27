@@ -372,6 +372,14 @@ assert.ok(result126.reasons.some(r=>r.includes('27注')&&r.includes('原报13元
 assert.ok(api.scanEntryForDraw({id:'t',original:report126,amount:135.5},'福彩','248').some(w=>w.stake===5&&/胆拖/.test(w.playName)));
 assert.equal(api.scanEntryForDraw({id:'t',original:report126,amount:135.5},'体彩','248').length,0);
 console.log('PASS mixed basic and dantuo subtotal reconciliation');
+const nums156='014 019 034 036 041 043 063 091 104 109\n124 125 127 134 140 142 143 147 148 149\n152 156 157 158 165 167 172 174 175 176\n179 184 185 190 194 197 214 215 217 234\n241 243 251 258 271 285 304 306 314 324\n340 341 342 345 347 348 349 354 356 360\n365 374 384 394 401 403 410 412 413 417\n418 419 421 423 430 431 432 435 437 438\n439 453 456 465 471 473 481 483 491 493\n512 516 517 518 521 528 534 536 543 546\n561 563 564 568 571 578 581 582 586 587\n603 615 617 630 635 645 651 653 654 658\n671 685 712 714 715 716 719 721 734 741\n743 751 758 761 785 791 814 815 825 834\n841 843 851 852 856 857 865 875 901 910\n914 917 934 941 943 971';
+const bet156=nums156+' 体156注直1倍合156*2=312';
+assert.equal(nums156.match(/\d{3}/g).length,156);
+assert.deepEqual([api.autoCalculateBet(bet156).amount,api.autoCalculateBet(bet156).claimed],[312,312]);
+assert.equal(api.autoCalculateBet(bet156.replace('156注','155注')).confident,false);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:bet156,amount:312},'体彩','014').map(w=>w.stake),[2]);
+assert.equal(api.scanEntryForDraw({id:'t',original:bet156,amount:312},'福彩','014').length,0);
+console.log('PASS counted direct formula with he');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
