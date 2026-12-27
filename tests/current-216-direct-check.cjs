@@ -359,6 +359,11 @@ const positions443='百：1234569\n十：0123789\n个：1234578\n合171.5，福�
 assert.deepEqual([api.autoCalculateBet(positions443).amount,api.autoCalculateBet(positions443).claimed],[443,443]);
 for(const lottery of ['福彩','体彩'])assert.deepEqual(api.scanEntryForDraw({id:'t',original:positions443,amount:443},lottery,'234').map(w=>w.stake),[0.5,50]);
 console.log('PASS scoped positions and colon group pool');
+const mixed104='福 635 653 640 650 一直一组16元\n福650 680 138 643三直两组40元\n体159 109 712 631 136 640 280一直一组28\n福160 610 635 683 645 670一直一组24元\n16+40+20+28=104';
+assert.deepEqual([api.autoCalculateBet(mixed104).amount,api.autoCalculateBet(mixed104).claimed],[108,104]);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:mixed104,amount:108},'福彩','650').map(w=>w.stake),[2,2,6,4]);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:mixed104,amount:108},'体彩','640').map(w=>w.stake),[2,2]);
+console.log('PASS scoped basic list subtotal discrepancy');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));

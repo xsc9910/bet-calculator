@@ -6685,7 +6685,17 @@ function parseScopedFlyGroupRotation(value) {
   }
   return rows.length>=2?{rows,claimed}:null;
 }
+function parseScopedBasicSubtotalRows(value) {
+  const lines=String(value||'').trim().split(/\r?\n/).map(s=>s.trim()).filter(Boolean);if(lines.length<2)return null;
+  const rows=[];let claimed='';
+  for(const line of lines){const total=line.match(/^(?:(?:合计|总计|共计|共)\s*)?(?:\d+(?:\.\d+)?\s*[+＋]\s*)+\d+(?:\.\d+)?\s*[=＝]\s*(\d+(?:\.\d+)?)(?:元|米|块)?$/);if(total){claimed=Number(total[1]);continue;}
+    const m=line.match(/^(福彩|福|体彩|体|排列三|排三|3D)\s*[:：,，]?\s*((?:\d{3}[\s、，,.。/+＋\-]+)*\d{3})\s*([零〇一二两三四五六七八九十]+|\d+)\s*(?:直|单)\s*([零〇一二两三四五六七八九十]+|\d+)\s*组\s*(\d+(?:\.\d+)?)(?:元|米|块)?$/i);
+    if(!m)return null;rows.push({lottery:m[1],numbers:m[2].match(/\d{3}/g),direct:chineseAmount(m[3])*2,group:chineseAmount(m[4])*2,subtotal:Number(m[5])});}
+  return rows.length>=2?{rows,claimed}:null;
+}
 function autoCalculateBet(text, allowCompound = true) {
+  const scopedBasicRows=parseScopedBasicSubtotalRows(text);
+  if(scopedBasicRows){const amounts=scopedBasicRows.rows.map(r=>Number((r.numbers.length*(r.direct+r.group)*lotteryTargets(r.lottery).length).toFixed(2)));return {amount:Number(amounts.reduce((a,b)=>a+b,0).toFixed(2)),claimed:scopedBasicRows.claimed,confident:true,calculationAmounts:amounts,reasons:scopedBasicRows.rows.map((r,i)=>`${r.lottery}第${i+1}段${amounts[i]}元${amounts[i]!==r.subtotal?`，原报小计${r.subtotal}元不符`:''}`)};}
   const scopedRotation=parseScopedFlyGroupRotation(text);
   if(scopedRotation){const amounts=scopedRotation.rows.map(r=>Number((r.amount*lotteryTargets(r.lottery).length).toFixed(2)));return {amount:Number(amounts.reduce((a,b)=>a+b,0).toFixed(2)),claimed:scopedRotation.claimed,confident:true,calculationAmounts:amounts,reasons:scopedRotation.rows.map((r,i)=>`${r.lottery}${r.type==='fly'?'双飞':r.type==='group3'?'两码组三':'旋转'}${amounts[i]}元${r.amount!==r.subtotal?`，原报小计${r.subtotal}元不符`:''}`)};}
   const defaultGroupPools=parseDefaultGroupPoolHeader(text);
@@ -8003,6 +8013,8 @@ function settleDanTuoParts(entry, lottery, draw, parts) {
 }
 
 function scanEntryForDraw(entry, lottery, draw) {
+  const scopedBasicRows=parseScopedBasicSubtotalRows(entry.original);
+  if(scopedBasicRows&&/^\d{3}$/.test(draw)){const wins=[],set=new Set(draw),sorted=[...draw].sort().join('');for(const r of scopedBasicRows.rows){if(!lotteryTargets(r.lottery).includes(lottery))continue;for(const n of r.numbers){if(n===draw)wins.push(makeWinningEntry(entry,lottery,plays.direct.name,n,r.direct,plays.direct.prize/plays.direct.base,wins.length));if(set.size>1&&[...n].sort().join('')===sorted){const p=set.size===2?plays.group3:plays.group6;wins.push(makeWinningEntry(entry,lottery,p.name,n,r.group,p.prize/p.base,wins.length));}}}return wins;}
   const scopedRotation=parseScopedFlyGroupRotation(entry.original);
   if(scopedRotation&&/^\d{3}$/.test(draw)){const wins=[],digits=new Set(draw),sorted=[...draw].sort().join('');for(const r of scopedRotation.rows){if(!lotteryTargets(r.lottery).includes(lottery))continue;for(const code of r.codes){if(r.type==='fly'&&[...code].every(d=>draw.includes(d)))wins.push(makeWinningEntry(entry,lottery,plays.doubleFly.name,code,r.stake,plays.doubleFly.prize/plays.doubleFly.base,wins.length));if(r.type==='group3'&&digits.size===2&&[...digits].every(d=>code.includes(d)))wins.push(makeWinningEntry(entry,lottery,plays.group3Multi.name,code,r.stake,plays.group3Multi.prizeBySize[2]/plays.group3Multi.base,wins.length));if(r.type==='rotor'&&digits.size===3&&[...code].sort().join('')===sorted)wins.push(makeWinningEntry(entry,lottery,plays.direct.name,draw,r.stake,plays.direct.prize/plays.direct.base,wins.length));}}return wins;}
   const defaultGroupPools=parseDefaultGroupPoolHeader(entry.original);
