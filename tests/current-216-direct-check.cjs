@@ -380,6 +380,12 @@ assert.equal(api.autoCalculateBet(bet156.replace('156注','155注')).confident,f
 assert.deepEqual(api.scanEntryForDraw({id:'t',original:bet156,amount:312},'体彩','014').map(w=>w.stake),[2]);
 assert.equal(api.scanEntryForDraw({id:'t',original:bet156,amount:312},'福彩','014').length,0);
 console.log('PASS counted direct formula with he');
+const twoDan='3D，0，9各100胆';
+assert.equal(api.autoCalculateBet(twoDan).amount,200);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:twoDan,amount:200},'福彩','109').map(w=>w.stake),[100,100]);
+assert.equal(api.scanEntryForDraw({id:'t',original:twoDan,amount:200},'体彩','109').length,0);
+assert.equal(api.autoCalculateBet('体2、4、7各2倍胆').amount,60);
+console.log('PASS digits each stake then dan');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));

@@ -6711,7 +6711,13 @@ function parseMixedBasicAndDantuoLists(value) {
   }
   if(active&&!flush())return {incomplete:true,claimed};if(pending.length)return {incomplete:true,claimed};return rows.length?{rows,claimed}:null;
 }
+function parseDigitsEachStakeThenDan(value) {
+  const m=String(value||'').trim().match(/^(福彩体彩|福体|福彩|福|体彩|体|排列三|排三|3D)\s*[,，:：]?\s*(\d(?:\s*[、，,./\-]\s*\d)+)\s*各(?:打|记|买)?\s*([零〇一二两三四五六七八九十百]+|\d+(?:\.\d+)?)\s*(倍|元|米|块|毛|角)?\s*(?:独胆|胆码|胆)\s*(?:(?:合计|总计|共计|共)\s*(\d+(?:\.\d+)?)(?:元|米|块)?)?\s*$/i);
+  if(!m)return null;return {lottery:m[1],digits:m[2].match(/\d/g),stake:chineseAmount(m[3])*(m[4]==='倍'?10:/毛|角/.test(m[4]||'')?0.1:1),claimed:m[5]==null?'':Number(m[5])};
+}
 function autoCalculateBet(text, allowCompound = true) {
+  const suffixDans=parseDigitsEachStakeThenDan(text);
+  if(suffixDans)return {amount:Number((suffixDans.digits.length*suffixDans.stake*lotteryTargets(suffixDans.lottery).length).toFixed(2)),claimed:suffixDans.claimed,confident:true,reasons:[`独胆${suffixDans.digits.join('、')}各${suffixDans.stake}元`]};
   const mixedDantuoLists=parseMixedBasicAndDantuoLists(text);
   if(mixedDantuoLists){if(mixedDantuoLists.incomplete)return {amount:'',claimed:mixedDantuoLists.claimed,confident:false,reasons:['号码或分段玩法不完整'],needs:['请核对每段号码和玩法。']};const amounts=[],reasons=[];for(const r of mixedDantuoLists.rows){if(r.type==='basic'){const a=Number((r.numbers.length*(r.direct+r.group)*lotteryTargets(r.lottery).length).toFixed(2));amounts.push(a);reasons.push(`${r.lottery}${r.numbers.length}注各直${r.direct}元组${r.group}元：${a}元，原报${r.subtotal}元${a!==r.subtotal?'不符':''}`);}else{const result=autoCalculateBet(r.source,false);if(!result.confident)return {amount:'',claimed:mixedDantuoLists.claimed,confident:false,reasons:['胆拖或组选段无法完整识别'],needs:['请核对胆拖及金额。']};amounts.push(Number(result.amount));reasons.push(`${r.source}：${result.amount}元`);}}return {amount:Number(amounts.reduce((a,b)=>a+b,0).toFixed(2)),claimed:mixedDantuoLists.claimed,confident:true,calculationAmounts:amounts,reasons};}
   const scopedBasicRows=parseScopedBasicSubtotalRows(text);
@@ -8033,6 +8039,8 @@ function settleDanTuoParts(entry, lottery, draw, parts) {
 }
 
 function scanEntryForDraw(entry, lottery, draw) {
+  const suffixDans=parseDigitsEachStakeThenDan(entry.original);
+  if(suffixDans&&/^\d{3}$/.test(draw)){if(!lotteryTargets(suffixDans.lottery).includes(lottery))return [];return suffixDans.digits.filter(d=>draw.includes(d)).map((d,i)=>makeWinningEntry(entry,lottery,plays.singleDigit.name,d,suffixDans.stake,plays.singleDigit.prize/plays.singleDigit.base,i));}
   const mixedDantuoLists=parseMixedBasicAndDantuoLists(entry.original);
   if(mixedDantuoLists&&/^\d{3}$/.test(draw)){if(mixedDantuoLists.incomplete)return [];const wins=[],set=new Set(draw),sorted=[...draw].sort().join('');for(const r of mixedDantuoLists.rows){if(!lotteryTargets(r.lottery).includes(lottery))continue;if(r.type==='special'){const result=autoCalculateBet(r.source,false);if(!result.confident)return [];for(const win of scanEntryForDraw({...entry,original:r.source,amount:result.amount},lottery,draw))wins.push({...win,id:`${win.id}-mixed-${wins.length}`});continue;}for(const n of r.numbers){if(r.direct&&n===draw)wins.push(makeWinningEntry(entry,lottery,plays.direct.name,n,r.direct,plays.direct.prize/plays.direct.base,wins.length));if(r.group&&set.size>1&&[...n].sort().join('')===sorted){const p=set.size===2?plays.group3:plays.group6;wins.push(makeWinningEntry(entry,lottery,p.name,n,r.group,p.prize/p.base,wins.length));}}}return wins;}
   const scopedBasicRows=parseScopedBasicSubtotalRows(entry.original);
