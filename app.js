@@ -6553,8 +6553,11 @@ function parseBasicListWithTrailingTotal(value) {
   if(!m)return null;return {lottery:m[1],numbers:m[2].match(/\d{3}/g),stake:chineseAmount(m[4])*(/毛|角/.test(m[5])?0.1:1),claimed:Number(m[6])};
 }
 function parseSharedGroupPoolHeader(value) {
-  const m=String(value||'').replace(/&#x20;|&nbsp;/gi,' ').trim().match(/^(福彩|福|体彩|体|排列三|排三|3D)\s*(?:组三\s*组(?:六|6[\uFE0F\u20E3]*)|组(?:六|6[\uFE0F\u20E3]*)\s*组三)\s*各\s*(\d+(?:\.\d+)?)\s*(元|米|块|倍)\s+((?:\d{3,10}[\s、，,.。/+-]+)*\d{3,10})\s*(?:(?:合计|总计|共计|总|共)\s*(\d+(?:\.\d+)?)(?:元|米|块)?)?\s*$/i);
-  if(!m)return null;const pools=m[4].match(/\d{3,10}/g);if(pools.some(p=>new Set(p).size!==p.length))return null;return {lottery:m[1],stake:Number(m[2])*(m[3]==='倍'?10:1),pools,claimed:m[5]==null?'':Number(m[5])};
+  const text=String(value||'').replace(/&#x20;|&nbsp;/gi,' ').trim();
+  let m=text.match(/^(福彩|福|体彩|体|排列三|排三|3D)\s*(?:组三\s*组(?:六|6[\uFE0F\u20E3]*)|组(?:六|6[\uFE0F\u20E3]*)\s*组三)\s*各\s*(\d+(?:\.\d+)?)\s*(元|米|块|倍)\s+((?:\d{3,10}[\s、，,.。/+-]+)*\d{3,10})\s*(?:(?:合计|总计|共计|总|共)\s*(\d+(?:\.\d+)?)(?:元|米|块)?)?\s*$/i);
+  if(!m){const after=text.match(/^(福彩|福|体彩|体|排列三|排三|3D)\s*(?:组三\s*组(?:六|6[\uFE0F\u20E3]*)|组(?:六|6[\uFE0F\u20E3]*)\s*组三)\s*[,，、]?\s*((?:\d{3,10}[\s、，,.。/+-]+)*\d{3,10})\s*[,，、]?\s*各\s*(\d+(?:\.\d+)?)\s*(元|米|块|倍)\s*[,，、]?\s*(?:(?:合计|总计|共计|总|合|共)\s*(\d+(?:\.\d+)?)(?:元|米|块)?)?\s*$/i);if(after)m=[after[0],after[1],after[3],after[4],after[2],after[5]];}
+  if(!m){const suffix=text.match(/^(福彩|福|体彩|体|排列三|排三|3D)?\s*((?:\d{4,10}[\s、，,.。/+-]+)*\d{4,10})\s*(?:组六组三|组三组六)\s*各\s*([零〇一二两三四五六七八九十百]+|\d+(?:\.\d+)?)\s*(元|米|块|倍)?\s*(?:(?:合计|总计|共计|总|合|共)\s*(\d+(?:\.\d+)?)(?:元|米|块)?)?\s*$/i);if(!suffix)return null;m=[suffix[0],suffix[1]||'福彩',suffix[3],suffix[4]||'元',suffix[2],suffix[5]];}
+  const pools=m[4].match(/\d{3,10}/g);if(pools.some(p=>new Set(p).size!==p.length))return null;return {lottery:m[1],stake:chineseAmount(m[2])*(m[3]==='倍'?10:1),pools,claimed:m[5]==null?'':Number(m[5])};
 }
 function parseCountedListPlayTotal(value) {
   const m=String(value||'').trim().match(/^((?:\d{3}[\s、，,.。/;；+＋*\-]+)*\d{3})\s*(福彩|福|体彩|体|排三|排列三|3D)\s*(组选|组|直选|直|单)\s*([零〇一二两三四五六七八九十百\d]+)\s*倍\s*[,，、;；]?\s*(\d+)\s*注\s*(\d+(?:\.\d+)?)\s*(?:元|米|块)\s*$/i);
