@@ -364,6 +364,14 @@ assert.deepEqual([api.autoCalculateBet(mixed104).amount,api.autoCalculateBet(mix
 assert.deepEqual(api.scanEntryForDraw({id:'t',original:mixed104,amount:108},'福彩','650').map(w=>w.stake),[2,2,6,4]);
 assert.deepEqual(api.scanEntryForDraw({id:'t',original:mixed104,amount:108},'体彩','640').map(w=>w.stake),[2,2]);
 console.log('PASS scoped basic list subtotal discrepancy');
+const report126='057 069 137 138 142 143 164 165 181 219 246 249 268 275 312 317 329 351 378 496 514 517 569 592 608 624 632 643 649 674 693 710 718 742 745 748 780 802 941 965\n福直组0.5=40\n\n035 036 038 045 046\n048 065 066 068 135\n136 138 145 146 148\n165 166 168 235 236\n238 245 246 248 265\n266 268福直0.5=13\n\n福直0.5=6\n347 374 437 447 473 474 477 734 743 744 747 774\n2拖1489组六5\n7拖1246组六5\n5拖3479组六组三各5\n福直组0.5=10\n892.192.492 549.279 559 467.472.172 198\n1378组六组三5\n5拖479组六组三5\n福直组0.5=20\n762 765 760 769 725 720 729 750 759 709 506 502 503 509 562 563 569 523 529 539\n福直组各一米=6\n495 817 618\n共计126';
+const result126=api.autoCalculateBet(report126);
+assert.deepEqual([result126.amount,result126.claimed],[135.5,126]);
+assert.deepEqual(result126.calculationAmounts,[40,13.5,6,5,5,10,10,10,10,20,6]);
+assert.ok(result126.reasons.some(r=>r.includes('27注')&&r.includes('原报13元不符')));
+assert.ok(api.scanEntryForDraw({id:'t',original:report126,amount:135.5},'福彩','248').some(w=>w.stake===5&&/胆拖/.test(w.playName)));
+assert.equal(api.scanEntryForDraw({id:'t',original:report126,amount:135.5},'体彩','248').length,0);
+console.log('PASS mixed basic and dantuo subtotal reconciliation');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
