@@ -5783,7 +5783,7 @@ function parseMixedTwoCodeGroups(value) {
 function parseTrailingLotteryPositionAndGroups(value) {
   const text=normalizeAuditNotation(String(value)),claimed=extractClaimedAmount(text);
   const lines=text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
-  if(lines.filter(x=>/^(?:合|合计|共|计)\s*\d+(?:\.\d+)?\s*[,，]/.test(x)).length<2||!lines.some(x=>/^(?:福体|福彩体彩)\s*\d{4,10}\s*(?:组六|组三)/.test(x)))return null;
+  if(lines.filter(x=>/^(?:合|合计|共|计)\s*\d+(?:\.\d+)?\s*[,，]/.test(x)).length<2||!lines.some(x=>/^(?:福体|福彩体彩)\s*[:：]?\s*\d{4,10}\s*(?:组六|组三)/.test(x)))return null;
   const parts=[];let position={};
   for(const line of lines){
     if(/^(?:合计|总计|共计|一共|共)\s*[:：]?\s*\d+(?:\.\d+)?\s*(?:元|米|块)?$/.test(line))continue;
@@ -5791,7 +5791,7 @@ function parseTrailingLotteryPositionAndGroups(value) {
     if(m){if(position[m[1]])return {incomplete:true,claimed};position[m[1]]=m[2];continue;}
     m=line.match(/^(?:合|合计|共|计)\s*(\d+(?:\.\d+)?)\s*[,，]\s*(福彩|体彩|排列三|排三|[福体排])\s*(?:直选|直|单)\s*(\d+(?:\.\d+)?)\s*(倍|元|米|块|毛|角)$/);
     if(m){if(!position.百||!position.十||!position.个)return {incomplete:true,claimed};parts.push({type:'position',lottery:m[2],position,stake:Number(m[3])*(m[4]==='倍'?2:/毛|角/.test(m[4])?0.1:1),subtotal:Number(m[1])});position={};continue;}
-    m=line.match(/^(福彩体彩|福体)\s*(\d{4,10})\s*(组六|组三)\s*各(?:打|买|记)?\s*(\d+(?:\.\d+)?)\s*(倍|元|米|块|毛|角)?$/);
+    m=line.match(/^(福彩体彩|福体)\s*[:：]?\s*(\d{4,10})\s*(组六|组三)\s*各(?:打|买|记)?\s*(\d+(?:\.\d+)?)\s*(倍|元|米|块|毛|角)?$/);
     if(m){if(Object.keys(position).length)return {incomplete:true,claimed};const key=m[3]==='组六'?'group6Multi':'group3Multi';if(new Set(m[2]).size!==m[2].length||!plays[key].prizeBySize[m[2].length])return {incomplete:true,claimed};parts.push({type:key,lottery:m[1],pool:m[2],stake:Number(m[4])*(m[5]==='倍'?10:/毛|角/.test(m[5]||'')?0.1:1)});continue;}
     return {incomplete:true,claimed};
   }

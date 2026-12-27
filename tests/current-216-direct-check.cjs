@@ -355,6 +355,10 @@ assert.deepEqual([api.autoCalculateBet(group160).amount,api.autoCalculateBet(gro
 assert.deepEqual(api.scanEntryForDraw({id:'t',original:group160,amount:160},'福彩','012').map(w=>w.stake),[40,40]);
 assert.equal(api.scanEntryForDraw({id:'t',original:group160,amount:160},'体彩','012').length,0);
 console.log('PASS shared group rates after pools');
+const positions443='百：1234569\n十：0123789\n个：1234578\n合171.5，福直0.5米\n百：0235789\n十：1234579\n个：1235478\n合171.5，体直0.5米\n福体：234579组六各50米\n合计443';
+assert.deepEqual([api.autoCalculateBet(positions443).amount,api.autoCalculateBet(positions443).claimed],[443,443]);
+for(const lottery of ['福彩','体彩'])assert.deepEqual(api.scanEntryForDraw({id:'t',original:positions443,amount:443},lottery,'234').map(w=>w.stake),[0.5,50]);
+console.log('PASS scoped positions and colon group pool');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
