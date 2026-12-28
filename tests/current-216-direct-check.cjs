@@ -443,6 +443,14 @@ assert.deepEqual(api.scanEntryForDraw({id:'t',original:share20,amount:20},'体�
 assert.equal(api.scanEntryForDraw({id:'t',original:share20,amount:20},'福彩','785').length,0);
 assert.equal(api.autoCalculateBet('福\n123/2直1组\n456\n789/1直1组\n987').amount,20);
 console.log('PASS inherited row stakes');
+const rotor72='体 374 直一倍 2\n347 转子各一倍 12\n906 直 1 倍 2\n607 直 1 倍2\n679 直 1 倍 2\n679 转子各两倍 24\n964 直 1 倍 2\n469 转子各一倍 12\n974 直 1 倍 2\n479 转子各一倍 12\n48+24=72';
+const rotorResult=api.autoCalculateBet(rotor72);
+assert.deepEqual([rotorResult.amount,rotorResult.claimed,rotorResult.confident],[72,72,true]);
+assert.deepEqual(Array.from(rotorResult.calculationAmounts),[2,12,2,2,2,24,2,12,2,12]);
+assert.deepEqual(Array.from(api.scanEntryForDraw({id:'t',original:rotor72,amount:72},'体彩','679'),w=>w.stake),[2,4]);
+assert.equal(api.scanEntryForDraw({id:'t',original:rotor72,amount:72},'福彩','679').length,0);
+assert.equal(api.autoCalculateBet(rotor72.replace('各两倍 24','各两倍 25')).confident,false);
+console.log('PASS direct and rotor subtotal rows');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));

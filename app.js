@@ -6741,7 +6741,14 @@ function parseGroupHeaderRatedAndCounted(value) {
   const numbers=[];for(const line of lines){if(!/^\d{3}(?:[\s、，,.。/+＋\-]+\d{3})*[\s、，,.。/+＋\-]*$/.test(line))return null;numbers.push(...line.match(/\d{3}/g));}
   return {lottery:header[1],rated:rated[1],ratedStake:chineseAmount(rated[2])*2,ratedClaim:Number(rated[3]),numbers,count:Number(count[1]),countClaim:Number(count[2]),claimed:Number(tail[1])};
 }
+function parseDirectAndRotorSubtotalRows(value) {
+  const lines=String(value||'').trim().split(/\r?\n/).map(s=>s.trim()).filter(Boolean);if(lines.length<3)return null;let lottery='',claimed='',rows=[];
+  for(let line of lines){const total=line.match(/^(?:(?:合计|总计|共计|共)\s*)?(?:\d+(?:\.\d+)?\s*[+＋]\s*)+\d+(?:\.\d+)?\s*[=＝]\s*(\d+(?:\.\d+)?)(?:元|米|块)?$/);if(total){claimed=Number(total[1]);continue;}const m=line.match(/^(福彩|福|体彩|体|排列三|排三|3D)?\s*(\d{3})\s*(直选|直|单|转子|转圈|旋转)\s*(?:各)?\s*([零〇一二两三四五六七八九十]+|\d+)\s*倍\s*(\d+(?:\.\d+)?)(?:元|米|块)?$/i);if(!m)return null;lottery=m[1]||lottery;if(!lottery)return null;const rotor=/转/.test(m[3]),stake=chineseAmount(m[4])*2;if(rotor&&new Set(m[2]).size!==3)return null;const amount=stake*(rotor?6:1);rows.push({lottery,number:m[2],rotor,stake,amount,subtotal:Number(m[5])});}
+  return rows.length>=2&&rows.some(r=>r.rotor)&&rows.some(r=>!r.rotor)?{rows,claimed}:null;
+}
 function autoCalculateBet(text, allowCompound = true) {
+  const directRotorRows=parseDirectAndRotorSubtotalRows(text);
+  if(directRotorRows){const amounts=directRotorRows.rows.map(r=>r.amount*lotteryTargets(r.lottery).length),incomplete=directRotorRows.rows.some((r,i)=>r.subtotal!==amounts[i]);return {amount:Number(amounts.reduce((a,b)=>a+b,0).toFixed(2)),claimed:directRotorRows.claimed,confident:!incomplete,calculationAmounts:amounts,reasons:directRotorRows.rows.map((r,i)=>`${r.number}${r.rotor?'转子':'直选'}${amounts[i]}元${r.subtotal!==amounts[i]?`，原报${r.subtotal}元不符`:''}`),...(incomplete?{needs:['请核对分段小计。']}:{})};}
   const ratedCounted=parseGroupHeaderRatedAndCounted(text);
   if(ratedCounted){if(ratedCounted.count!==ratedCounted.numbers.length)return {amount:'',claimed:ratedCounted.claimed,confident:false,reasons:[`原报${ratedCounted.count}注，实际${ratedCounted.numbers.length}注`],needs:['请核对组选号码及注数。']};const a=ratedCounted.ratedStake,b=ratedCounted.numbers.length*2;return {amount:a+b,claimed:ratedCounted.claimed,confident:true,calculationAmounts:[a,b],reasons:[`${ratedCounted.rated}组选${a}元${a!==ratedCounted.ratedClaim?`，原报${ratedCounted.ratedClaim}元不符`:''}`,`${ratedCounted.count}注组选${b}元${b!==ratedCounted.countClaim?`，原报${ratedCounted.countClaim}元不符`:''}`]};}
   const trailingRows=parseTrailingLotteryIndependentRows(text);
@@ -8073,6 +8080,8 @@ function settleDanTuoParts(entry, lottery, draw, parts) {
 }
 
 function scanEntryForDraw(entry, lottery, draw) {
+  const directRotorRows=parseDirectAndRotorSubtotalRows(entry.original);
+  if(directRotorRows&&/^\d{3}$/.test(draw)){if(directRotorRows.rows.some(r=>r.subtotal!==r.amount*lotteryTargets(r.lottery).length))return [];const wins=[],sorted=[...draw].sort().join('');for(const r of directRotorRows.rows){if(!lotteryTargets(r.lottery).includes(lottery))continue;if(r.rotor?new Set(draw).size===3&&[...r.number].sort().join('')===sorted:r.number===draw)wins.push(makeWinningEntry(entry,lottery,plays.direct.name,draw,r.stake,plays.direct.prize/plays.direct.base,wins.length));}return wins;}
   const originalRepeatedRows=parseRepeatedDirectGroupRows(entry.original);
   const ratedCounted=parseGroupHeaderRatedAndCounted(entry.original);
   if(ratedCounted&&/^\d{3}$/.test(draw)){if(ratedCounted.count!==ratedCounted.numbers.length||!lotteryTargets(ratedCounted.lottery).includes(lottery))return [];const wins=[],set=new Set(draw),sorted=[...draw].sort().join('');if(set.size<2)return wins;const p=set.size===2?plays.group3:plays.group6;for(const [number,stake] of [[ratedCounted.rated,ratedCounted.ratedStake],...ratedCounted.numbers.map(n=>[n,2])])if([...number].sort().join('')===sorted)wins.push(makeWinningEntry(entry,lottery,p.name,number,stake,p.prize/p.base,wins.length));return wins;}
