@@ -428,6 +428,14 @@ assert.deepEqual(api.scanEntryForDraw({id:'t',original:group24plus,amount:24},'�
 assert.deepEqual(api.scanEntryForDraw({id:'t',original:group24plus,amount:24},'福彩','610').map(w=>w.stake),[2]);
 assert.equal(api.scanEntryForDraw({id:'t',original:group24plus,amount:24},'体彩','753').length,0);
 console.log('PASS group rated and counted sections');
+const report203='福\n211 212 232 233 282 288 511 515 533 535 585 588 711 717 733 737 787 788\n直组1米合计18*2=36\n福\n211 212 511 515 711 717\n直1米组2米合计18\n\n福\n32.34.37. 12.15.17.飞各10米合计60\n福\n032 034 037 430 432 433 434 435 436 437 439 934 937\n直组1米合计13*3=39\n福 037 435 437 439 934 937\n直1米组1米合计12\n福\n311 313 383 388 411 414 484 488 611 616 686 688 711 717 787 788 911 919 988 989\n直组5毛合计20\n福\n311 313 411 414 686 688\n直1米组2米合计18\n\n合计18+20+12+39+60+18+36=203';
+const r203=api.autoCalculateBet(report203);assert.deepEqual([r203.amount,r203.claimed],[190,203]);
+assert.deepEqual(r203.calculationAmounts,[36,18,60,26,12,20,18]);
+assert.ok(r203.reasons.some(r=>r.includes('原报多13元')));
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:report203,amount:190},'福彩','037').map(w=>w.stake),[10,1,1,1,1]);
+assert.equal(api.scanEntryForDraw({id:'t',original:report203,amount:190},'体彩','037').length,0);
+assert.equal(api.autoCalculateBet(report203.replace('311 313 411','&#x20;311 313 411')).amount,190);
+console.log('PASS mixed fly each and subtotal discrepancies');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));

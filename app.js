@@ -6020,7 +6020,7 @@ function parseRepeatedBasicBlocks(value) {
   const stake=(n,u)=>chineseAmount(n)*(u==='倍'||(!u&&!n.includes('.'))?2:/毛|角/.test(u||'')?0.1:1);
   for(let line of lines){
     if(header.test(line)){if(numbers.length)return {incomplete:true,claimed};lottery=line;continue;}
-    const fly=line.match(/^(福彩|福|体彩|体|排列三|排三)?\s*(\d{2}(?:[.。、,，/\s-]+\d{2})*)\s*(?:双飞|飞)\s*(\d+(?:\.\d+)?)\s*(元|米|块)(?:\s*(?:合计|共计|共)\s*(\d+(?:\.\d+)?)(?:元|米|块)?)?$/);
+    const fly=line.match(/^(福彩|福|体彩|体|排列三|排三)?\s*(\d{2}(?:[.。、,，/\s-]+\d{2})*)[\s.。、,，]*?(?:双飞|飞)\s*(?:各(?:打|记|买)?)?\s*(\d+(?:\.\d+)?)\s*(元|米|块)(?:\s*(?:合计|共计|共)\s*(\d+(?:\.\d+)?)(?:元|米|块)?)?$/);
     if(fly){if(numbers.length)return {incomplete:true,claimed};lottery=fly[1]||lottery;if(!lottery)return {incomplete:true,claimed};parts.push({lottery,numbers:[],direct:0,group:0,flies:fly[2].match(/\d{2}/g),flyStake:Number(fly[3]),subtotal:fly[5]==null?null:Number(fly[5])});continue;}
     const inline=line.match(/^(福彩|福|体彩|体|排列三|排三)?\s*(\d{3}(?:[\s、，,.。/\-]+\d{3})*)[\s、，,.。/\-]*((?:直|单).+)$/);
     if(inline){if(inline[1])lottery=inline[1];if(!lottery)return {incomplete:true,claimed};numbers.push(...inline[2].match(/\d{3}/g));line=inline[3];}
