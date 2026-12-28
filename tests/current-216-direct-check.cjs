@@ -397,6 +397,12 @@ assert.deepEqual([api.autoCalculateBet(cleanGroup).amount,api.autoCalculateBet(c
 assert.deepEqual(api.scanEntryForDraw({id:'t',original:cleanGroup,amount:4},'体彩','579').map(w=>w.stake),[1]);
 assert.deepEqual(api.scanEntryForDraw({id:'t',original:cleanGroup,amount:4},'体彩','559').map(w=>w.stake),[1]);
 console.log('PASS counted group and group3 review');
+const group24='福组六，31470.13068各一倍，234一单一组\n合计24';
+assert.deepEqual([api.autoCalculateBet(group24).amount,api.autoCalculateBet(group24).claimed],[24,24]);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:group24,amount:24},'福彩','234').map(w=>w.stake),[2,2]);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:group24,amount:24},'福彩','013').map(w=>w.stake),[10,10]);
+assert.equal(api.scanEntryForDraw({id:'t',original:group24,amount:24},'体彩','234').length,0);
+console.log('PASS group pools followed by basic');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
