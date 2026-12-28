@@ -451,6 +451,15 @@ assert.deepEqual(Array.from(api.scanEntryForDraw({id:'t',original:rotor72,amount
 assert.equal(api.scanEntryForDraw({id:'t',original:rotor72,amount:72},'福彩','679').length,0);
 assert.equal(api.autoCalculateBet(rotor72.replace('各两倍 24','各两倍 25')).confident,false);
 console.log('PASS direct and rotor subtotal rows');
+for(const [s,amount] of [['4，6独胆各50体',100],['福彩1、3、8胆各10元',30],['2/5独胆各2倍体',40]])assert.equal(api.autoCalculateBet(s).amount,amount,s);
+assert.deepEqual(Array.from(api.scanEntryForDraw({id:'t',original:'4，6独胆各50体',amount:100},'体彩','461'),w=>w.stake),[50,50]);
+assert.equal(api.scanEntryForDraw({id:'t',original:'4，6独胆各50体',amount:100},'福彩','461').length,0);
+console.log('PASS listed dan each with trailing lottery');
+const mixed124='体 392 组六直一倍 12\n24 组三直一倍 12\n体胆 7 十倍 100';
+assert.equal(api.autoCalculateBet(mixed124).amount,124);
+assert.equal(api.scanEntryForDraw({id:'t',original:mixed124,amount:124},'体彩','244').length,1);
+assert.equal(api.scanEntryForDraw({id:'t',original:mixed124,amount:124},'体彩','729')[0].stake,100);
+console.log('PASS mixed rotors and dan');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
