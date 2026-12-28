@@ -6743,6 +6743,11 @@ function parseGroupHeaderRatedAndCounted(value) {
   const numbers=[];for(const line of lines){if(!/^\d{3}(?:[\s、，,.。/+＋\-]+\d{3})*[\s、，,.。/+＋\-]*$/.test(line))return null;numbers.push(...line.match(/\d{3}/g));}
   return {lottery:header[1],rated:rated[1],ratedStake:chineseAmount(rated[2])*2,ratedClaim:Number(rated[3]),numbers,count:Number(count[1]),countClaim:Number(count[2]),claimed:Number(tail[1])};
 }
+function parseTrailingLotteryCombinedPools(value) {
+  const m=String(value||'').trim().match(/^([0-9]{3,10})\s*(组六组三|组三组六)\s*各(?:打|买|记)?\s*(\d+(?:\.\d+)?|[零〇一二两三四五六七八九十百千]+)\s*(?:元|米|块)?\s*(?:合计|总计|共计|合|共)\s*(\d+(?:\.\d+)?|[零〇一二两三四五六七八九十百千]+)\s*(?:元|米|块)?\s*(福彩体彩|福体|福彩|福|体彩|体|排列三|排三|3D)\s*$/i);
+  if(!m||new Set(m[1]).size!==m[1].length||!plays.group3Multi.prizeBySize[m[1].length]||!plays.group6Multi.prizeBySize[m[1].length])return null;
+  return {pool:m[1],stake:chineseAmount(m[3]),claimed:chineseAmount(m[4]),lottery:m[5]};
+}
 function parseListedDanEach(value) {
   const m=String(value||'').trim().match(/^(福彩|福|体彩|体|排列三|排三|3D|福体)?\s*([0-9](?:\s*[,，、\/\s]\s*[0-9])+)\s*(?:独胆|胆)\s*各(?:打|买|记)?\s*(\d+(?:\.\d+)?|[零〇一二两三四五六七八九十百]+)\s*(元|米|块|倍)?\s*(福彩|福|体彩|体|排列三|排三|3D|福体)?\s*$/i);
   if(!m || (m[1] && m[5] && m[1]!==m[5]))return null;
@@ -6754,6 +6759,8 @@ function parseDirectAndRotorSubtotalRows(value) {
   return rows.length>=2&&rows.some(r=>r.rotor)&&rows.some(r=>!r.rotor)?{rows,claimed}:null;
 }
 function autoCalculateBet(text, allowCompound = true) {
+  const tailCombined=parseTrailingLotteryCombinedPools(text);
+  if(tailCombined)return {amount:tailCombined.stake*2*lotteryTargets(tailCombined.lottery).length,claimed:tailCombined.claimed,confident:true,reasons:[`${tailCombined.lottery}${tailCombined.pool}组六、组三各${tailCombined.stake}元`]};
   const listedDan=parseListedDanEach(text);
   if(listedDan)return {amount:listedDan.digits.length*listedDan.stake*lotteryTargets(listedDan.lottery).length,claimed:'',confident:true,reasons:[`独胆${listedDan.digits.join('、')}各${listedDan.stake}元`]};
   const directRotorRows=parseDirectAndRotorSubtotalRows(text);
@@ -8089,6 +8096,8 @@ function settleDanTuoParts(entry, lottery, draw, parts) {
 }
 
 function scanEntryForDraw(entry, lottery, draw) {
+  const tailCombined=parseTrailingLotteryCombinedPools(entry.original);
+  if(tailCombined&&/^\d{3}$/.test(draw)){if(!lotteryTargets(tailCombined.lottery).includes(lottery))return [];const set=new Set(draw);if((set.size!==2&&set.size!==3)||![...set].every(d=>tailCombined.pool.includes(d)))return [];const play=plays[set.size===2?'group3Multi':'group6Multi'],prize=play.prizeBySize[tailCombined.pool.length];return prize?[makeWinningEntry(entry,lottery,play.name,tailCombined.pool,tailCombined.stake,prize/play.base,0)]:[];}
   const listedDan=parseListedDanEach(entry.original);
   if(listedDan&&/^\d{3}$/.test(draw)){if(!lotteryTargets(listedDan.lottery).includes(lottery))return [];return listedDan.digits.filter(d=>draw.includes(d)).map((d,i)=>makeWinningEntry(entry,lottery,plays.singleDigit.name,d,listedDan.stake,plays.singleDigit.prize/plays.singleDigit.base,i));}
   const directRotorRows=parseDirectAndRotorSubtotalRows(entry.original);
