@@ -421,6 +421,13 @@ assert.deepEqual(api.scanEntryForDraw({id:'t',original:fourGroup,amount:10},'福
 assert.equal(api.scanEntryForDraw({id:'t',original:fourGroup,amount:10},'体彩','124').length,0);
 assert.equal(api.autoCalculateBet(fourGroup.replace('四码','五码')).confident,false);
 console.log('PASS multiline annotated default group');
+const group24plus='3D组选，\n357五倍合款10元\n134+139+145\n148+157+189\n016.\n共7注合款14元\n统计款24元。';
+const group24plusResult=api.autoCalculateBet(group24plus);assert.deepEqual([group24plusResult.amount,group24plusResult.claimed],[24,24]);assert.deepEqual(group24plusResult.calculationAmounts,[10,14]);
+assert.equal(api.autoCalculateBet(group24plus.replace('共7注','共8注')).confident,false);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:group24plus,amount:24},'福彩','753').map(w=>w.stake),[10]);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:group24plus,amount:24},'福彩','610').map(w=>w.stake),[2]);
+assert.equal(api.scanEntryForDraw({id:'t',original:group24plus,amount:24},'体彩','753').length,0);
+console.log('PASS group rated and counted sections');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));

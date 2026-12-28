@@ -6732,7 +6732,18 @@ function parseTrailingLotteryIndependentRows(value) {
   if(!lines.every(x=>/(?:胆码|独胆|胆|双飞|飞|组六|组三|和值|跨度|直选|组选|直|组|转圈|旋转)/.test(x)))return null;
   return {lottery:tail[1],claimed:Number(tail[2]),lines};
 }
+function parseGroupHeaderRatedAndCounted(value) {
+  const lines=String(value||'').trim().split(/\r?\n/).map(s=>s.trim()).filter(Boolean);if(lines.length<4)return null;
+  const header=lines.shift().match(/^(福彩|福|体彩|体|排列三|排三|3D)\s*(?:组选|组)\s*[,，:：]?$/i);if(!header)return null;
+  const rated=lines.shift().match(/^(\d{3})\s*([零〇一二两三四五六七八九十\d]+)\s*倍\s*(?:合款|合计|共计|合|共)\s*(\d+(?:\.\d+)?)(?:元|米|块)?$/);if(!rated)return null;
+  const tail=lines.pop()?.match(/^(?:统计款|合计|总计|共计|共)\s*[:：]?\s*(\d+(?:\.\d+)?)(?:元|米|块)?[。.]?$/);if(!tail)return null;
+  const count=lines.pop()?.match(/^(?:共|计)?\s*(\d+)\s*注\s*(?:合款|合计|共计|合|共)\s*(\d+(?:\.\d+)?)(?:元|米|块)?[。.]?$/);if(!count)return null;
+  const numbers=[];for(const line of lines){if(!/^\d{3}(?:[\s、，,.。/+＋\-]+\d{3})*[\s、，,.。/+＋\-]*$/.test(line))return null;numbers.push(...line.match(/\d{3}/g));}
+  return {lottery:header[1],rated:rated[1],ratedStake:chineseAmount(rated[2])*2,ratedClaim:Number(rated[3]),numbers,count:Number(count[1]),countClaim:Number(count[2]),claimed:Number(tail[1])};
+}
 function autoCalculateBet(text, allowCompound = true) {
+  const ratedCounted=parseGroupHeaderRatedAndCounted(text);
+  if(ratedCounted){if(ratedCounted.count!==ratedCounted.numbers.length)return {amount:'',claimed:ratedCounted.claimed,confident:false,reasons:[`原报${ratedCounted.count}注，实际${ratedCounted.numbers.length}注`],needs:['请核对组选号码及注数。']};const a=ratedCounted.ratedStake,b=ratedCounted.numbers.length*2;return {amount:a+b,claimed:ratedCounted.claimed,confident:true,calculationAmounts:[a,b],reasons:[`${ratedCounted.rated}组选${a}元${a!==ratedCounted.ratedClaim?`，原报${ratedCounted.ratedClaim}元不符`:''}`,`${ratedCounted.count}注组选${b}元${b!==ratedCounted.countClaim?`，原报${ratedCounted.countClaim}元不符`:''}`]};}
   const trailingRows=parseTrailingLotteryIndependentRows(text);
   if(trailingRows){const parts=trailingRows.lines.map(line=>({original:`${trailingRows.lottery}${line}`,result:autoCalculateBet(`${trailingRows.lottery}${line}`,false)}));if(parts.some(p=>!p.result.confident||p.result.amount===''))return {amount:'',claimed:trailingRows.claimed,confident:false,reasons:['末尾彩种下的某一段无法完整识别'],needs:['请核对各行玩法和额度。']};return {amount:Number(parts.reduce((s,p)=>s+Number(p.result.amount),0).toFixed(2)),claimed:trailingRows.claimed,confident:true,parts:parts.map(p=>({original:p.original,amount:p.result.amount})),calculationAmounts:parts.map(p=>Number(p.result.amount)),reasons:parts.map(p=>`${p.original}：${p.result.amount}元`)};}
   const poolsBasic=parseGroupPoolsThenBasic(text);
@@ -8062,6 +8073,8 @@ function settleDanTuoParts(entry, lottery, draw, parts) {
 }
 
 function scanEntryForDraw(entry, lottery, draw) {
+  const ratedCounted=parseGroupHeaderRatedAndCounted(entry.original);
+  if(ratedCounted&&/^\d{3}$/.test(draw)){if(ratedCounted.count!==ratedCounted.numbers.length||!lotteryTargets(ratedCounted.lottery).includes(lottery))return [];const wins=[],set=new Set(draw),sorted=[...draw].sort().join('');if(set.size<2)return wins;const p=set.size===2?plays.group3:plays.group6;for(const [number,stake] of [[ratedCounted.rated,ratedCounted.ratedStake],...ratedCounted.numbers.map(n=>[n,2])])if([...number].sort().join('')===sorted)wins.push(makeWinningEntry(entry,lottery,p.name,number,stake,p.prize/p.base,wins.length));return wins;}
   const trailingRows=parseTrailingLotteryIndependentRows(entry.original);
   if(trailingRows&&/^\d{3}$/.test(draw)){if(!lotteryTargets(trailingRows.lottery).includes(lottery))return [];const wins=[];for(const line of trailingRows.lines){const original=`${trailingRows.lottery}${line}`,result=autoCalculateBet(original,false);if(!result.confident)return [];for(const win of scanEntryForDraw({...entry,original,amount:result.amount},lottery,draw))wins.push({...win,id:`${win.id}-tail-${wins.length}`});}return wins;}
   const poolsBasic=parseGroupPoolsThenBasic(entry.original);
