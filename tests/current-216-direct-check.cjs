@@ -403,6 +403,13 @@ assert.deepEqual(api.scanEntryForDraw({id:'t',original:group24,amount:24},'福�
 assert.deepEqual(api.scanEntryForDraw({id:'t',original:group24,amount:24},'福彩','013').map(w=>w.stake),[10,10]);
 assert.equal(api.scanEntryForDraw({id:'t',original:group24,amount:24},'体彩','234').length,0);
 console.log('PASS group pools followed by basic');
+const mix100='023579组六4倍组三1倍\n胆2  3倍\n和值22点一倍\n双飞53一倍\n3D合计100';
+const mix100Result=api.autoCalculateBet(mix100);assert.deepEqual([mix100Result.amount,mix100Result.claimed],[100,100]);
+assert.deepEqual(mix100Result.calculationAmounts,[50,30,10,10]);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:mix100,amount:100},'福彩','235').map(w=>w.stake),[40,30,10]);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:mix100,amount:100},'福彩','994').map(w=>w.stake),[10]);
+assert.equal(api.scanEntryForDraw({id:'t',original:mix100,amount:100},'体彩','235').length,0);
+console.log('PASS trailing lottery shared by independent rows');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
