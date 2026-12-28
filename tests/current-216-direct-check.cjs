@@ -436,6 +436,13 @@ assert.deepEqual(api.scanEntryForDraw({id:'t',original:report203,amount:190},'�
 assert.equal(api.scanEntryForDraw({id:'t',original:report203,amount:190},'体彩','037').length,0);
 assert.equal(api.autoCalculateBet(report203.replace('311 313 411','&#x20;311 313 411')).amount,190);
 console.log('PASS mixed fly each and subtotal discrepancies');
+console.log('both-leopard',JSON.stringify(api.autoCalculateBet('福体全包豹子各10米')));
+const share20='体\n872/3单2组\n785';
+assert.equal(api.autoCalculateBet(share20).amount,20);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:share20,amount:20},'体彩','785').map(w=>w.stake),[6,4]);
+assert.equal(api.scanEntryForDraw({id:'t',original:share20,amount:20},'福彩','785').length,0);
+assert.equal(api.autoCalculateBet('福\n123/2直1组\n456\n789/1直1组\n987').amount,20);
+console.log('PASS inherited row stakes');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
