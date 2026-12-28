@@ -6715,7 +6715,13 @@ function parseDigitsEachStakeThenDan(value) {
   const m=String(value||'').trim().match(/^(福彩体彩|福体|福彩|福|体彩|体|排列三|排三|3D)\s*[,，:：]?\s*(\d(?:\s*[、，,./\-]\s*\d)+)\s*各(?:打|记|买)?\s*([零〇一二两三四五六七八九十百]+|\d+(?:\.\d+)?)\s*(倍|元|米|块|毛|角)?\s*(?:独胆|胆码|胆)\s*(?:(?:合计|总计|共计|共)\s*(\d+(?:\.\d+)?)(?:元|米|块)?)?\s*$/i);
   if(!m)return null;return {lottery:m[1],digits:m[2].match(/\d/g),stake:chineseAmount(m[3])*(m[4]==='倍'?10:/毛|角/.test(m[4]||'')?0.1:1),claimed:m[5]==null?'':Number(m[5])};
 }
+function parseCountedGroupAndGroup3(value) {
+  const m=String(value||'').trim().match(/^(福彩|福|体彩|体|排列三|排三|3D)\s*[:：,，]?\s*((?:\d{3}[\s、，,.。/+＋\-]+)*\d{3})\s*(?:共|计)?\s*(\d+)\s*注\s*[,，、]?\s*(?:组选|组)\s*(\d+(?:\.\d+)?)\s*(元|米|块)\s*[,，、]?\s*三码组三\s*(\d+(?:\.\d+)?)\s*(元|米|块)\s*[,，、]?\s*(?:(?:合计|总计|共计|合|共)\s*)?(\d+(?:\.\d+)?)\s*(?:元|米|块)\s*$/i);
+  if(!m)return null;const numbers=m[2].match(/\d{3}/g);return {lottery:m[1],numbers,count:Number(m[3]),group:Number(m[4]),group3:Number(m[6]),claimed:Number(m[8]),ambiguous:numbers.filter(n=>new Set(n).size!==3)};
+}
 function autoCalculateBet(text, allowCompound = true) {
+  const countedGroup3=parseCountedGroupAndGroup3(text);
+  if(countedGroup3){const amount=Number((countedGroup3.numbers.length*(countedGroup3.group+countedGroup3.group3)).toFixed(2));if(countedGroup3.count!==countedGroup3.numbers.length)return {amount:'',claimed:countedGroup3.claimed,confident:false,reasons:[`标注${countedGroup3.count}注，实际${countedGroup3.numbers.length}注`],needs:['请核对号码和注数。']};if(countedGroup3.ambiguous.length)return {amount,claimed:countedGroup3.claimed,confident:false,reasons:[`${countedGroup3.count}注组选各${countedGroup3.group}元、组三各${countedGroup3.group3}元，共${amount}元；部分号码含重复数字`],needs:[`请确认${countedGroup3.ambiguous.join('、')}的“三码组三”如何核奖。`]};return {amount,claimed:countedGroup3.claimed,confident:true,reasons:[`${countedGroup3.count}注组选及三码组三分别计价`]};}
   const suffixDans=parseDigitsEachStakeThenDan(text);
   if(suffixDans)return {amount:Number((suffixDans.digits.length*suffixDans.stake*lotteryTargets(suffixDans.lottery).length).toFixed(2)),claimed:suffixDans.claimed,confident:true,reasons:[`独胆${suffixDans.digits.join('、')}各${suffixDans.stake}元`]};
   const mixedDantuoLists=parseMixedBasicAndDantuoLists(text);
@@ -8039,6 +8045,8 @@ function settleDanTuoParts(entry, lottery, draw, parts) {
 }
 
 function scanEntryForDraw(entry, lottery, draw) {
+  const countedGroup3=parseCountedGroupAndGroup3(entry.original);
+  if(countedGroup3&&/^\d{3}$/.test(draw)){if(countedGroup3.ambiguous.length||countedGroup3.count!==countedGroup3.numbers.length||!lotteryTargets(countedGroup3.lottery).includes(lottery))return [];const wins=[],set=new Set(draw),sorted=[...draw].sort().join('');for(const n of countedGroup3.numbers){if(set.size===3&&[...n].sort().join('')===sorted)wins.push(makeWinningEntry(entry,lottery,plays.group6.name,n,countedGroup3.group,plays.group6.prize/plays.group6.base,wins.length));if(set.size===2&&[...set].every(d=>n.includes(d)))wins.push(makeWinningEntry(entry,lottery,'三码组三',n,countedGroup3.group3,plays.group3Multi.prizeBySize[3]/plays.group3Multi.base,wins.length));}return wins;}
   const suffixDans=parseDigitsEachStakeThenDan(entry.original);
   if(suffixDans&&/^\d{3}$/.test(draw)){if(!lotteryTargets(suffixDans.lottery).includes(lottery))return [];return suffixDans.digits.filter(d=>draw.includes(d)).map((d,i)=>makeWinningEntry(entry,lottery,plays.singleDigit.name,d,suffixDans.stake,plays.singleDigit.prize/plays.singleDigit.base,i));}
   const mixedDantuoLists=parseMixedBasicAndDantuoLists(entry.original);

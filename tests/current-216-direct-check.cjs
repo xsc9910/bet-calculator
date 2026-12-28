@@ -386,6 +386,17 @@ assert.deepEqual(api.scanEntryForDraw({id:'t',original:twoDan,amount:200},'福�
 assert.equal(api.scanEntryForDraw({id:'t',original:twoDan,amount:200},'体彩','109').length,0);
 assert.equal(api.autoCalculateBet('体2、4、7各2倍胆').amount,60);
 console.log('PASS digits each stake then dan');
+console.log('double88',JSON.stringify(api.autoCalculateBet('体，双胆88打10元。')));
+const group35='体579 572 574 578 972 979 974 973 978 952 959 954 958 953 955 723 721 799 751 951 948 942 943 938 932 582 584 583 542 521 523 185 184 154 345共35注，组1米，三码组三1米，70米';
+const group35Result=api.autoCalculateBet(group35);
+assert.deepEqual([group35Result.amount,group35Result.claimed,group35Result.confident],[70,70,false]);
+assert.ok(group35Result.needs.some(x=>x.includes('955')));
+assert.equal(api.scanEntryForDraw({id:'t',original:group35,amount:70},'体彩','955').length,0);
+const cleanGroup='体579 572共2注，组1米，三码组三1米，4米';
+assert.deepEqual([api.autoCalculateBet(cleanGroup).amount,api.autoCalculateBet(cleanGroup).claimed],[4,4]);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:cleanGroup,amount:4},'体彩','579').map(w=>w.stake),[1]);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:cleanGroup,amount:4},'体彩','559').map(w=>w.stake),[1]);
+console.log('PASS counted group and group3 review');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
