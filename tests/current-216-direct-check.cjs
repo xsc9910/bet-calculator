@@ -415,6 +415,12 @@ assert.deepEqual([api.autoCalculateBet(five443).amount,api.autoCalculateBet(five
 assert.deepEqual(api.scanEntryForDraw({id:'t',original:five443,amount:443},'福彩','148').map(w=>w.stake),[0.5,50]);
 assert.deepEqual(api.scanEntryForDraw({id:'t',original:five443,amount:443},'体彩','148').map(w=>w.stake),[50]);
 console.log('PASS counted pool label and scope');
+const fourGroup='福彩 1248\n四码组六\n共计 10';
+assert.deepEqual([api.autoCalculateBet(fourGroup).amount,api.autoCalculateBet(fourGroup).claimed],[10,10]);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:fourGroup,amount:10},'福彩','124').map(w=>w.stake),[10]);
+assert.equal(api.scanEntryForDraw({id:'t',original:fourGroup,amount:10},'体彩','124').length,0);
+assert.equal(api.autoCalculateBet(fourGroup.replace('四码','五码')).confident,false);
+console.log('PASS multiline annotated default group');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
