@@ -410,6 +410,11 @@ assert.deepEqual(api.scanEntryForDraw({id:'t',original:mix100,amount:100},'福�
 assert.deepEqual(api.scanEntryForDraw({id:'t',original:mix100,amount:100},'福彩','994').map(w=>w.stake),[10]);
 assert.equal(api.scanEntryForDraw({id:'t',original:mix100,amount:100},'体彩','235').length,0);
 console.log('PASS trailing lottery shared by independent rows');
+const five443='百：0134579\n十：0145679\n个：1245689\n合171.5，福直0.5米\n百：2356789\n十：0234579\n个：2345678\n合171.5，体直0.5米\n福体：01478五码 各50米\n合计443';
+assert.deepEqual([api.autoCalculateBet(five443).amount,api.autoCalculateBet(five443).claimed],[443,443]);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:five443,amount:443},'福彩','148').map(w=>w.stake),[0.5,50]);
+assert.deepEqual(api.scanEntryForDraw({id:'t',original:five443,amount:443},'体彩','148').map(w=>w.stake),[50]);
+console.log('PASS counted pool label and scope');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
