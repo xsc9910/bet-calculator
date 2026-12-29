@@ -6743,6 +6743,10 @@ function parseGroupHeaderRatedAndCounted(value) {
   const numbers=[];for(const line of lines){if(!/^\d{3}(?:[\s、，,.。/+＋\-]+\d{3})*[\s、，,.。/+＋\-]*$/.test(line))return null;numbers.push(...line.match(/\d{3}/g));}
   return {lottery:header[1],rated:rated[1],ratedStake:chineseAmount(rated[2])*2,ratedClaim:Number(rated[3]),numbers,count:Number(count[1]),countClaim:Number(count[2]),claimed:Number(tail[1])};
 }
+function parseThreeDigitBothGroupsEachMoney(value) {
+  const m=String(value||'').trim().match(/^(福彩体彩|福体|福彩|福|体彩|体|排三|排列三|3D)?\s*(\d{3})\s*(?:组六组三|组三组六)\s*各(?:打|买|记)?\s*(\d+(?:\.\d+)?|[零〇一二两三四五六七八九十百]+)\s*(元|米|块)\s*(?:(?:合计|总计|共计|共|合)\s*(\d+(?:\.\d+)?)\s*(?:元|米|块)?)?[。.]?$/i);
+  return m&&new Set(m[2]).size===3?{lottery:m[1]||'福',pool:m[2],stake:chineseAmount(m[3]),claimed:m[5]==null?'':Number(m[5])}:null;
+}
 function parseGroupPoolsWithCountedLabels(value) {
   const lines=String(value||'').trim().split(/\r?\n/).map(x=>x.trim()).filter(Boolean);if(lines.length<2)return null;
   const head=lines.shift().match(/^(福彩体彩|福体|福彩|福|体彩|体|排列三|排三|3D)\s*(组六|组三)\s*[:：,，]?$/i);if(!head)return null;
@@ -6820,6 +6824,8 @@ function parseDirectAndRotorSubtotalRows(value) {
   return rows.length>=2&&rows.some(r=>r.rotor)&&rows.some(r=>!r.rotor)?{rows,claimed}:null;
 }
 function autoCalculateBet(text, allowCompound = true) {
+  const threeBoth=parseThreeDigitBothGroupsEachMoney(text);
+  if(threeBoth)return {amount:threeBoth.stake*2*lotteryTargets(threeBoth.lottery).length,claimed:threeBoth.claimed,confident:true,reasons:[`${threeBoth.lottery}${threeBoth.pool}组六、组三各${threeBoth.stake}元`]};
   const countedPools=parseGroupPoolsWithCountedLabels(text);
   if(countedPools){const mismatch=countedPools.rows.some(r=>r.size!==r.pool.length);return {amount:countedPools.rows.reduce((s,r)=>s+r.stake*lotteryTargets(countedPools.lottery).length,0),claimed:'',confident:!mismatch,reasons:countedPools.rows.map(r=>`${countedPools.lottery}${r.pool}${countedPools.type==='group6Multi'?'组六':'组三'}${r.stake}元${r.size!==r.pool.length?`；标注${r.size}码，实际${r.pool.length}码`:''}`),...(mismatch?{needs:['请核对号码数量。']}:{})};}
   const spacedList=parseSpacedDigitListAndRates(text);
@@ -8176,6 +8182,8 @@ function settleDanTuoParts(entry, lottery, draw, parts) {
 }
 
 function scanEntryForDraw(entry, lottery, draw) {
+  const threeBoth=parseThreeDigitBothGroupsEachMoney(entry.original);
+  if(threeBoth&&/^\d{3}$/.test(draw)){if(!lotteryTargets(threeBoth.lottery).includes(lottery))return [];const set=new Set(draw);if((set.size!==2&&set.size!==3)||![...set].every(d=>threeBoth.pool.includes(d)))return [];const p=plays[set.size===2?'group3Multi':'group6'],odds=set.size===2?p.prizeBySize[3]/p.base:p.prize/p.base;return [makeWinningEntry(entry,lottery,p.name,threeBoth.pool,threeBoth.stake,odds,0)];}
   const countedPools=parseGroupPoolsWithCountedLabels(entry.original);
   if(countedPools&&/^\d{3}$/.test(draw)){if(!lotteryTargets(countedPools.lottery).includes(lottery)||countedPools.rows.some(r=>r.size!==r.pool.length))return [];const set=new Set(draw),wins=[],p=plays[countedPools.type];if(set.size!==(countedPools.type==='group6Multi'?3:2))return [];for(const r of countedPools.rows)if([...set].every(d=>r.pool.includes(d)))wins.push(makeWinningEntry(entry,lottery,p.name,r.pool,r.stake,p.prizeBySize[r.pool.length]/p.base,wins.length));return wins;}
   const spacedList=parseSpacedDigitListAndRates(entry.original);

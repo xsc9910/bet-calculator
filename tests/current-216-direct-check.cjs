@@ -543,6 +543,12 @@ assert.equal(api.scanEntryForDraw({id:'t',original:group7and6,amount:300},'体�
 assert.equal(api.autoCalculateBet(group7and6.replace('七码','六码')).confident,false);
 assert.equal(api.autoCalculateBet('福彩组三\n01234五码2倍\n012345六码50').amount,70);
 console.log('PASS group pools with counted labels');
+assert.equal(api.autoCalculateBet('147组六组三各1米').amount,2);
+assert.equal(api.autoCalculateBet('体147组三组六各2元合计4').amount,4);
+assert.equal(api.scanEntryForDraw({id:'t',original:'147组六组三各1米',amount:2},'福彩','714')[0].stake,1);
+assert.equal(api.scanEntryForDraw({id:'t',original:'147组六组三各1米',amount:2},'福彩','114')[0].stake,1);
+assert.equal(api.scanEntryForDraw({id:'t',original:'147组六组三各1米',amount:2},'体彩','714').length,0);
+console.log('PASS three digit both groups each money');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
