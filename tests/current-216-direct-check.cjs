@@ -475,6 +475,13 @@ assert.equal(api.scanEntryForDraw({id:'t',original:bossFive,amount:10},'福彩',
 assert.equal(api.scanEntryForDraw({id:'t',original:bossFive,amount:10},'体彩','034').length,0);
 assert.equal(api.scanEntryForDraw({id:'t',original:bossFive,amount:10},'福彩','035').length,0);
 console.log('PASS fusan group pool amounts');
+const tickets34='3D组选，\n122+112+245\n256.\n各5元票合款20元\n356+356+056\n124+234+249\n579.\n各2元票合款14元\n统计款34元。';
+assert.deepEqual([api.autoCalculateBet(tickets34).amount,api.autoCalculateBet(tickets34).claimed],[34,34]);
+assert.deepEqual(Array.from(api.autoCalculateBet(tickets34).calculationAmounts),[20,14]);
+assert.deepEqual(Array.from(api.scanEntryForDraw({id:'t',original:tickets34,amount:34},'福彩','653'),w=>w.stake),[2,2]);
+assert.equal(api.scanEntryForDraw({id:'t',original:tickets34,amount:34},'福彩','212')[0].stake,5);
+assert.equal(api.autoCalculateBet(tickets34.replace('合款14元','合款15元')).amount,34);
+console.log('PASS group ticket sections and repeated numbers');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
