@@ -6743,6 +6743,13 @@ function parseGroupHeaderRatedAndCounted(value) {
   const numbers=[];for(const line of lines){if(!/^\d{3}(?:[\s、，,.。/+＋\-]+\d{3})*[\s、，,.。/+＋\-]*$/.test(line))return null;numbers.push(...line.match(/\d{3}/g));}
   return {lottery:header[1],rated:rated[1],ratedStake:chineseAmount(rated[2])*2,ratedClaim:Number(rated[3]),numbers,count:Number(count[1]),countClaim:Number(count[2]),claimed:Number(tail[1])};
 }
+function parseGroupPoolsWithCountedLabels(value) {
+  const lines=String(value||'').trim().split(/\r?\n/).map(x=>x.trim()).filter(Boolean);if(lines.length<2)return null;
+  const head=lines.shift().match(/^(福彩体彩|福体|福彩|福|体彩|体|排列三|排三|3D)\s*(组六|组三)\s*[:：,，]?$/i);if(!head)return null;
+  const type=head[2]==='组六'?'group6Multi':'group3Multi',rows=[];
+  for(const line of lines){const m=line.match(/^(\d{4,10})\s*([四五六七八九十\d]+)码\s*(\d+(?:\.\d+)?|[零〇一二两三四五六七八九十百千]+)\s*(元|米|块|倍)?[。.]?$/);if(!m||new Set(m[1]).size!==m[1].length||!plays[type].prizeBySize[m[1].length])return null;rows.push({pool:m[1],size:chineseAmount(m[2]),stake:chineseAmount(m[3])*(m[4]==='倍'?10:1)});}
+  return {lottery:head[1],type,rows};
+}
 function parseSpacedDigitListAndRates(value) {
   const text=String(value||'').trim(),m=text.match(/^(.*?)\s*[.。]?\s*(福彩体彩|福体|福彩|福|体彩|体|排三|排列三|3D)\s*(?:直选|直|单)\s*(\d+(?:\.\d+)?)\s*(?:元|米|块)\s*(?:组选|组)\s*(\d+(?:\.\d+)?)\s*(?:元|米|块)\s*$/is);
   if(!m)return null;const lines=m[1].split(/\r?\n/).map(x=>x.trim()).filter(Boolean);if(lines.length<2)return null;
@@ -6813,6 +6820,8 @@ function parseDirectAndRotorSubtotalRows(value) {
   return rows.length>=2&&rows.some(r=>r.rotor)&&rows.some(r=>!r.rotor)?{rows,claimed}:null;
 }
 function autoCalculateBet(text, allowCompound = true) {
+  const countedPools=parseGroupPoolsWithCountedLabels(text);
+  if(countedPools){const mismatch=countedPools.rows.some(r=>r.size!==r.pool.length);return {amount:countedPools.rows.reduce((s,r)=>s+r.stake*lotteryTargets(countedPools.lottery).length,0),claimed:'',confident:!mismatch,reasons:countedPools.rows.map(r=>`${countedPools.lottery}${r.pool}${countedPools.type==='group6Multi'?'组六':'组三'}${r.stake}元${r.size!==r.pool.length?`；标注${r.size}码，实际${r.pool.length}码`:''}`),...(mismatch?{needs:['请核对号码数量。']}:{})};}
   const spacedList=parseSpacedDigitListAndRates(text);
   if(spacedList)return {amount:Number((spacedList.numbers.length*(spacedList.direct+spacedList.group)*lotteryTargets(spacedList.lottery).length).toFixed(2)),claimed:'',confident:true,reasons:[`${spacedList.lottery}${spacedList.numbers.length}个号码，直选各${spacedList.direct}元、组选各${spacedList.group}元`]};
   if(isUnnumberedStickyPlay(text))return {amount:'',claimed:'',confident:false,reasons:['沾边玩法未写沾边号码，不能把倍数当号码。'],needs:['请补充沾边号码。']};
@@ -8167,6 +8176,8 @@ function settleDanTuoParts(entry, lottery, draw, parts) {
 }
 
 function scanEntryForDraw(entry, lottery, draw) {
+  const countedPools=parseGroupPoolsWithCountedLabels(entry.original);
+  if(countedPools&&/^\d{3}$/.test(draw)){if(!lotteryTargets(countedPools.lottery).includes(lottery)||countedPools.rows.some(r=>r.size!==r.pool.length))return [];const set=new Set(draw),wins=[],p=plays[countedPools.type];if(set.size!==(countedPools.type==='group6Multi'?3:2))return [];for(const r of countedPools.rows)if([...set].every(d=>r.pool.includes(d)))wins.push(makeWinningEntry(entry,lottery,p.name,r.pool,r.stake,p.prizeBySize[r.pool.length]/p.base,wins.length));return wins;}
   const spacedList=parseSpacedDigitListAndRates(entry.original);
   if(spacedList&&/^\d{3}$/.test(draw)){if(!lotteryTargets(spacedList.lottery).includes(lottery))return [];const wins=[],set=new Set(draw),sorted=[...draw].sort().join('');for(const n of spacedList.numbers){if(n===draw)wins.push(makeWinningEntry(entry,lottery,plays.direct.name,n,spacedList.direct,plays.direct.prize/plays.direct.base,wins.length));if(set.size>1&&[...n].sort().join('')===sorted){const p=plays[set.size===2?'group3':'group6'];wins.push(makeWinningEntry(entry,lottery,p.name,n,spacedList.group,p.prize/p.base,wins.length));}}return wins;}
   if(isUnnumberedStickyPlay(entry.original))return [];
