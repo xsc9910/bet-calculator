@@ -6748,11 +6748,11 @@ function parseGroupedTicketSections(value) {
   const header=lines.shift()?.match(/^(福彩|福|体彩|体|排三|排列三|3D)\s*(?:组选|组)\s*[，,：:]?$/i);if(!header)return null;
   let pending=[],sections=[],claimed='';
   for(const line of lines){const total=line.match(/^(?:统计款|总计|合计|共计|总共)\s*(\d+(?:\.\d+)?)\s*(?:元|米|块)?[。.]?$/);if(total){claimed=Number(total[1]);continue;}
-    const price=line.match(/^各\s*(\d+(?:\.\d+)?)\s*(?:元|米|块)\s*票\s*(?:合款|合计|共计|共)\s*(\d+(?:\.\d+)?)\s*(?:元|米|块)?[。.]?$/);
-    if(price){if(!pending.length)return null;sections.push({numbers:pending,stake:Number(price[1]),subtotal:Number(price[2])});pending=[];continue;}
+    const price=line.match(/^各\s*(\d+(?:\.\d+)?)\s*(元|米|块|注|倍)\s*(?:票)?\s*(?:合款|合计|共计|合|共)\s*(\d+(?:\.\d+)?)\s*(?:元|米|块)?[。.]?$/);
+    if(price){if(!pending.length)return null;sections.push({numbers:pending,stake:Number(price[1])*(price[2]==='注'||price[2]==='倍'?2:1),subtotal:Number(price[3])});pending=[];continue;}
     if(!/^(?:\d{3}\s*[+＋、，,.。\s]*)+$/.test(line))return null;pending.push(...line.match(/\d{3}/g));
   }
-  if(pending.length||!sections.length)return null;return {lottery:header[1],sections,claimed};
+  if(pending.length||!sections.length)return null;if(claimed===''&&sections.length===1)claimed=sections[0].subtotal;return {lottery:header[1],sections,claimed};
 }
 function parseBossFusanGroupPool(value) {
   const m=String(value||'').trim().match(/^(?:老板\s*)?(?:福彩三[D地]?|福三[D地]?)\s*(组六|组三)\s*(\d{4,10})\s*(?:[四五六七八九十\d]+码)?\s*(\d+(?:\.\d+)?|[零〇一二两三四五六七八九十百千]+)\s*(元|米|块|倍)?\s*$/i);
