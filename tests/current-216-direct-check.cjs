@@ -562,6 +562,17 @@ assert.ok(api.scanEntryForDraw({id:'t',original:mixed332,amount:332},'福彩','2
 assert.equal(api.scanEntryForDraw({id:'t',original:mixed332,amount:332},'体彩','129').length,0);
 assert.equal(api.autoCalculateBet('体01234、12345各组六组三2倍').amount,80);
 console.log('PASS multiple group pools and mixed rows');
+const mixed10last='593-516-239-130直组一元135--823组一元🈴10排三';
+assert.deepEqual([api.autoCalculateBet(mixed10last).amount,api.autoCalculateBet(mixed10last).claimed],[10,10]);
+assert.deepEqual(Array.from(api.scanEntryForDraw({id:'t',original:mixed10last,amount:10},'体彩','135'),w=>w.stake),[1]);
+assert.deepEqual(Array.from(api.scanEntryForDraw({id:'t',original:mixed10last,amount:10},'体彩','593'),w=>w.stake),[1,1]);
+console.log('PASS basic then group with trailing lottery');
+const counted53='052，802，306，073，465，587，405，408，805，905，745，859，706，609，709，809，485，678，325，632，732，823，459，425，426，742，476，265，725，825，925，486，726，826，287，829，487，435，463，473，834，849，365，735，835，367，567，836，936，387，793，685福53注直选3米组选3米合312';
+assert.equal((counted53.match(/\d{3}/g)||[]).length-1,52);
+assert.equal(api.autoCalculateBet(counted53).confident,false);
+assert.match(api.autoCalculateBet(counted53).reasons.join(' '),/52/);
+assert.equal(api.autoCalculateBet(counted53.replace('53注','52注')).amount,312);
+console.log('PASS counted basic list mismatch warning');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
