@@ -523,6 +523,12 @@ assert.ok(api.scanEntryForDraw({id:'t',original:mixed140,amount:140},'福彩','2
 assert.equal(api.autoCalculateBet(mixed140.replace('合计140','合计141')).claimed,141);
 assert.equal(api.autoCalculateBet(mixed140.replace('324一直一组','324未知玩法')).confident,false);
 console.log('PASS trailing lottery multiline mixed plays');
+const basic04='475.949.579.954.479.491.849.489.859.749.\n福0.2单组合计4';
+assert.deepEqual([api.autoCalculateBet(basic04).amount,api.autoCalculateBet(basic04).claimed],[4,4]);
+assert.deepEqual(Array.from(api.scanEntryForDraw({id:'t',original:basic04,amount:4},'福彩','475'),w=>w.stake),[0.2,0.2]);
+assert.equal(api.autoCalculateBet('123+456 体彩1.5元直组共6元').amount,6);
+assert.equal(api.autoCalculateBet(basic04.replace('合计4','合计5')).claimed,5);
+console.log('PASS list shared basic prefix rate');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
