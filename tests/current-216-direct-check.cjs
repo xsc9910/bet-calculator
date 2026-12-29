@@ -510,6 +510,11 @@ assert.equal(api.autoCalculateBet(direct40.replace('共40注','共39注')).confi
 assert.equal(api.autoCalculateBet(direct40.replace('1元1注40','1元1注41')).claimed,41);
 assert.equal(api.autoCalculateBet('福组选\n123+123+456\n共3注，2元1注6').amount,6);
 console.log('PASS headed counted unit lists');
+assert.deepEqual([api.autoCalculateBet('体，双胆88打20元。').amount,api.autoCalculateBet('体，双胆88打20元。').confident],[20,false]);
+assert.equal(api.autoCalculateBet('福双胆27打50元').amount,50);
+assert.equal(api.scanEntryForDraw({id:'t',original:'福双胆27打50元',amount:50},'福彩','271')[0].stake,50);
+assert.equal(api.scanEntryForDraw({id:'t',original:'体，双胆88打20元。',amount:20},'体彩','812').length,0);
+console.log('PASS double dan as fly with repeated digits pending');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
