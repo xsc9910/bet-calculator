@@ -529,6 +529,8 @@ assert.deepEqual(Array.from(api.scanEntryForDraw({id:'t',original:basic04,amount
 assert.equal(api.autoCalculateBet('123+456 体彩1.5元直组共6元').amount,6);
 assert.equal(api.autoCalculateBet(basic04.replace('合计4','合计5')).claimed,5);
 console.log('PASS list shared basic prefix rate');
+for(const raw of ['福沾边组三1倍组六3倍','体粘边组六两倍组三一倍','福沾边组三1倍']){const r=api.autoCalculateBet(raw);assert.equal(r.confident,false);assert.equal(r.amount,'');assert.equal(api.scanEntryForDraw({id:'t',original:raw,amount:36},'福彩','122').length,0);}
+console.log('PASS unnumbered sticky requires digits');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
