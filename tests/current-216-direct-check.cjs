@@ -494,6 +494,14 @@ assert.deepEqual(Array.from(api.scanEntryForDraw({id:'t',original:direct34,amoun
 assert.equal(api.autoCalculateBet(direct34.replace('1倍34米','2倍34米')).amount,68);
 assert.equal(api.autoCalculateBet(direct34.replace('1倍34米','1倍35米')).claimed,35);
 console.log('PASS headed direct subtotal lists');
+const position443='百：0123457\n十：0234569\n个：1234567\n合171.5，福直0.5米\n百：2356789\n十：0234579\n个：2345678\n合171.5，体直0.5米\n福体：134679五码 各50米\n合计443';
+assert.deepEqual([api.autoCalculateBet(position443).amount,api.autoCalculateBet(position443).claimed,api.autoCalculateBet(position443).confident],[443,443,false]);
+assert.match(api.autoCalculateBet(position443).reasons.join(' '),/实际6码/);
+assert.equal(api.scanEntryForDraw({id:'t',original:position443,amount:443},'福彩','134').length,0);
+const corrected443=position443.replace('134679五码','134679六码');
+assert.equal(api.autoCalculateBet(corrected443).confident,true);
+assert.ok(api.scanEntryForDraw({id:'t',original:corrected443,amount:443},'福彩','134').some(w=>w.stake===50));
+console.log('PASS position with explicitly counted group pool');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
