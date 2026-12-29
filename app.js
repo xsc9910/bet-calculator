@@ -6515,10 +6515,10 @@ function parseGroupAndDANAmounts(text) {
 }
 function parseOnePositionRows(text) {
   const lines=String(text||'').trim().split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
-  const head=lines.shift()?.match(/^(福彩(?:3D)?|福|体彩(?:排列三|排三)?|体|排列三|排三|3D)\s*(?:一码定位|一位定位|1码定位)$/i);
-  if(!head||!lines.length)return null;
+  const head=lines.shift()?.match(/^(福彩(?:3D)?|福|体彩(?:排列三|排三)?|体|排列三|排三|3D)\s*(一码定位|一位定位|1码定位)?$/i);
+  if(!head||!lines.length||(!head[2]&&!lines.some(line=>/^(?:百|十|个)位?定位/.test(line))))return null;
   const rows=[];let claimed='';
-  for(const line of lines){const total=line.match(/^(?:合计|总计|共计|共)\s*(\d+(?:\.\d+)?)(?:元|米|块)?$/);if(total){claimed=Number(total[1]);continue;}const m=line.match(/^(百|十|个)位?\s*(\d+(?:\s*[.。､、,，]\s*\d+)*)\s*(?:(?:各\s*)?([零〇一二两三四五六七八九十\d]+)\s*(倍|元|米|块))?\s*[.。]?$/);if(!m)return null;rows.push({position:m[1],digits:m[2].match(/\d/g),rate:m[3]?chineseAmount(m[3])*(m[4]==='倍'?10:1):null});}
+  for(const line of lines){const total=line.match(/^(?:合计|总计|共计|合|共)\s*(\d+(?:\.\d+)?)(?:元|米|块)?$/);if(total){claimed=Number(total[1]);continue;}const m=line.match(/^(百|十|个)位?\s*(?:定位)?\s*(\d+(?:\s*[.。､、,，]\s*\d+)*)\s*(?:(?:各\s*)?([零〇一二两三四五六七八九十\d]+)\s*(倍|元|米|块))?\s*[.。]?$/);if(!m)return null;rows.push({position:m[1],digits:m[2].match(/\d/g),rate:m[3]?chineseAmount(m[3])*(m[4]==='倍'?10:1):null});}
   for(let i=rows.length-1;i>=0;i--)if(rows[i].rate==null)rows[i].rate=rows[i+1]?.rate??null;
   return {lottery:head[1],rows,claimed,incomplete:rows.some(r=>r.rate==null)};
 }
