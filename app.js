@@ -6814,7 +6814,7 @@ function parseTrailingLotteryCombinedPools(value) {
   return {pool:m[1],stake:chineseAmount(m[3]),claimed:chineseAmount(m[4]),lottery:m[5]};
 }
 function parseListedDanEach(value) {
-  const m=String(value||'').trim().match(/^(福彩|福|体彩|体|排列三|排三|3D|福体)?\s*([0-9](?:\s*[,，、\/\s]\s*[0-9])+)\s*(?:独胆|胆)\s*各(?:打|买|记)?\s*(\d+(?:\.\d+)?|[零〇一二两三四五六七八九十百]+)\s*(元|米|块|倍)?\s*(福彩|福|体彩|体|排列三|排三|3D|福体)?\s*$/i);
+  const m=String(value||'').trim().match(/^(福彩|福|体彩|体|排列三|排三|3D|福体)?\s*([0-9](?:\s*[,，、\/\s]\s*[0-9])+)\s*(?:独胆|独码|胆)\s*各(?:打|买|记)?\s*(\d+(?:\.\d+)?|[零〇一二两三四五六七八九十百]+)\s*(元|米|块|倍)?\s*(福彩|福|体彩|体|排列三|排三|3D|福体)?\s*$/i);
   if(!m || (m[1] && m[5] && m[1]!==m[5]))return null;
   return {lottery:m[1]||m[5]||'福',digits:m[2].match(/\d/g),stake:chineseAmount(m[3])*(m[4]==='倍'?10:1)};
 }

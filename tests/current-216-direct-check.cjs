@@ -549,6 +549,11 @@ assert.equal(api.scanEntryForDraw({id:'t',original:'147组六组三各1米',amou
 assert.equal(api.scanEntryForDraw({id:'t',original:'147组六组三各1米',amount:2},'福彩','114')[0].stake,1);
 assert.equal(api.scanEntryForDraw({id:'t',original:'147组六组三各1米',amount:2},'体彩','714').length,0);
 console.log('PASS three digit both groups each money');
+assert.equal(api.autoCalculateBet('2  7独码各100').amount,200);
+assert.equal(api.autoCalculateBet('体 1、3、6独码各2倍').amount,60);
+assert.deepEqual(Array.from(api.scanEntryForDraw({id:'t',original:'2  7独码各100',amount:200},'福彩','270'),w=>w.stake),[100,100]);
+assert.equal(api.scanEntryForDraw({id:'t',original:'2  7独码各100',amount:200},'体彩','270').length,0);
+console.log('PASS listed duma shared stake');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
