@@ -488,6 +488,12 @@ assert.equal(api.scanEntryForDraw({id:'t',original:groupEach20,amount:20},'福�
 assert.equal(api.autoCalculateBet(groupEach20.replace('各2注','各3倍')).amount,30);
 assert.equal(api.autoCalculateBet(groupEach20.replace('合20元','合19元')).claimed,19);
 console.log('PASS group each ticket count');
+const direct34='福单1倍34米\n614 582 867 871 254  508 640 876 753 667 518 613 097 406 920 876 867';
+assert.deepEqual([api.autoCalculateBet(direct34).amount,api.autoCalculateBet(direct34).claimed],[34,34]);
+assert.deepEqual(Array.from(api.scanEntryForDraw({id:'t',original:direct34,amount:34},'福彩','867'),w=>w.stake),[2,2]);
+assert.equal(api.autoCalculateBet(direct34.replace('1倍34米','2倍34米')).amount,68);
+assert.equal(api.autoCalculateBet(direct34.replace('1倍34米','1倍35米')).claimed,35);
+console.log('PASS headed direct subtotal lists');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
