@@ -6743,6 +6743,13 @@ function parseGroupHeaderRatedAndCounted(value) {
   const numbers=[];for(const line of lines){if(!/^\d{3}(?:[\s、，,.。/+＋\-]+\d{3})*[\s、，,.。/+＋\-]*$/.test(line))return null;numbers.push(...line.match(/\d{3}/g));}
   return {lottery:header[1],rated:rated[1],ratedStake:chineseAmount(rated[2])*2,ratedClaim:Number(rated[3]),numbers,count:Number(count[1]),countClaim:Number(count[2]),claimed:Number(tail[1])};
 }
+function parseTrailingLotteryTotalSections(value) {
+  const lines=String(value||'').trim().split(/\r?\n/).map(x=>x.trim()).filter(Boolean);if(lines.length<2)return null;
+  const last=lines.pop().match(/^(.*?)\s*(福彩体彩|福体|福彩|福|体彩|体|排列三|排三|3D)\s*(?:合计|总计|共计|合|共)\s*(\d+(?:\.\d+)?)\s*(?:元|米|块)?[。.]?$/i);
+  if(!last||!last[1].trim())return null;lines.push(last[1].trim());
+  if(lines.some(line=>/(?:福彩|体彩|福体|排列三|排三|3D|[福体])/i.test(line)))return null;
+  return {lottery:last[2],claimed:Number(last[3]),parts:lines.map(line=>`${last[2]} ${line}`)};
+}
 function parseUnspecifiedDoubleDan(value) {
   const m=String(value||'').trim().match(/^(福彩体彩|福体|福彩|福|体彩|体|排三|排列三|3D)\s*[,，、:：]?\s*双胆\s*(\d{2})\s*(?:打|买|记)?\s*(\d+(?:\.\d+)?)\s*(?:元|米|块)\s*[。.]?$/i);
   return m?{lottery:m[1],digits:m[2],stake:Number(m[3])}:null;
@@ -6793,6 +6800,8 @@ function parseDirectAndRotorSubtotalRows(value) {
   return rows.length>=2&&rows.some(r=>r.rotor)&&rows.some(r=>!r.rotor)?{rows,claimed}:null;
 }
 function autoCalculateBet(text, allowCompound = true) {
+  const trailingSections=parseTrailingLotteryTotalSections(text);
+  if(trailingSections){const results=trailingSections.parts.map(p=>autoCalculateBet(p,false));if(results.some(r=>!r.confident||r.amount===''))return {amount:'',claimed:trailingSections.claimed,confident:false,reasons:['分行投注中有未能可靠识别的项目。'],needs:['请核对各行玩法和金额。']};return {amount:Number(results.reduce((a,r)=>a+Number(r.amount),0).toFixed(2)),claimed:trailingSections.claimed,confident:true,calculationAmounts:results.map(r=>r.amount),reasons:results.map((r,i)=>`${trailingSections.parts[i]}：${r.amount}元`)};}
   const doubleDan=parseUnspecifiedDoubleDan(text);
   if(doubleDan){const repeated=doubleDan.digits[0]===doubleDan.digits[1];return {amount:doubleDan.stake*lotteryTargets(doubleDan.lottery).length,claimed:'',confident:!repeated,reasons:[`${doubleDan.lottery}双胆${doubleDan.digits}按双飞${doubleDan.stake}元${repeated?'；重复数字中奖条件待确认':''}`],...(repeated?{needs:['请确认重复数字双飞的中奖条件。']}:{})};}
   const countedUnit=parseHeadedCountedUnitList(text);
@@ -8140,6 +8149,8 @@ function settleDanTuoParts(entry, lottery, draw, parts) {
 }
 
 function scanEntryForDraw(entry, lottery, draw) {
+  const trailingSections=parseTrailingLotteryTotalSections(entry.original);
+  if(trailingSections&&/^\d{3}$/.test(draw)){if(trailingSections.parts.some(p=>!autoCalculateBet(p,false).confident))return [];return trailingSections.parts.flatMap((part,index)=>scanEntryForDraw({...entry,original:part,amount:autoCalculateBet(part,false).amount},lottery,draw).map(win=>({...win,id:`${win.id}-section-${index}`})));}
   const doubleDan=parseUnspecifiedDoubleDan(entry.original);
   if(doubleDan&&/^\d{3}$/.test(draw)){if(doubleDan.digits[0]===doubleDan.digits[1]||!lotteryTargets(doubleDan.lottery).includes(lottery)||![...doubleDan.digits].every(d=>draw.includes(d)))return [];return [makeWinningEntry(entry,lottery,plays.doubleFly.name,doubleDan.digits,doubleDan.stake,plays.doubleFly.prize/plays.doubleFly.base,0)];}
   const countedUnit=parseHeadedCountedUnitList(entry.original);
