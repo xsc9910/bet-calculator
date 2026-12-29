@@ -579,6 +579,12 @@ assert.deepEqual(Array.from(api.scanEntryForDraw({id:'t',original:position60,amo
 assert.equal(api.autoCalculateBet(position60.replace('合60','合50')).claimed,50);
 assert.equal(api.autoCalculateBet('体\n个位定位135各2倍\n合60').amount,60);
 console.log('PASS position before dingwei');
+const twolottery70='体701--705--707--480--706--046--072--720--743--748一直一组🈴40\n470二直三组🈴10\n\n福480-418二直三🈴20\n合70';
+assert.deepEqual([api.autoCalculateBet(twolottery70).amount,api.autoCalculateBet(twolottery70).claimed],[70,70]);
+assert.deepEqual(Array.from(api.autoCalculateBet(twolottery70).calculationAmounts),[40,10,20]);
+assert.deepEqual(Array.from(api.scanEntryForDraw({id:'t',original:twolottery70,amount:70},'福彩','480'),w=>w.stake),[4,6]);
+assert.deepEqual(Array.from(api.scanEntryForDraw({id:'t',original:twolottery70,amount:70},'体彩','480'),w=>w.stake),[2,2]);
+console.log('PASS mixed lottery group shorthand');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
