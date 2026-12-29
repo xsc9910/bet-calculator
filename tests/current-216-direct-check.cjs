@@ -468,6 +468,13 @@ assert.equal(api.scanEntryForDraw({id:'t',original:tailPool,amount:80},'体彩',
 assert.equal(api.scanEntryForDraw({id:'t',original:tailPool,amount:80},'体彩','441')[0].stake,40);
 assert.equal(api.scanEntryForDraw({id:'t',original:tailPool,amount:80},'福彩','415').length,0);
 console.log('PASS trailing lottery combined pools');
+const bossFive='老板福三组六03478五码10';
+assert.equal(api.autoCalculateBet(bossFive).amount,10);
+assert.equal(api.autoCalculateBet('福彩三D组三012345六码2倍').amount,20);
+assert.equal(api.scanEntryForDraw({id:'t',original:bossFive,amount:10},'福彩','034')[0].stake,10);
+assert.equal(api.scanEntryForDraw({id:'t',original:bossFive,amount:10},'体彩','034').length,0);
+assert.equal(api.scanEntryForDraw({id:'t',original:bossFive,amount:10},'福彩','035').length,0);
+console.log('PASS fusan group pool amounts');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
