@@ -531,6 +531,11 @@ assert.equal(api.autoCalculateBet(basic04.replace('合计4','合计5')).claimed,
 console.log('PASS list shared basic prefix rate');
 for(const raw of ['福沾边组三1倍组六3倍','体粘边组六两倍组三一倍','福沾边组三1倍']){const r=api.autoCalculateBet(raw);assert.equal(r.confident,false);assert.equal(r.amount,'');assert.equal(api.scanEntryForDraw({id:'t',original:raw,amount:36},'福彩','122').length,0);}
 console.log('PASS unnumbered sticky requires digits');
+const spaced12='- 7 2 8\n- 7 2 6\n- 1 2 7\n- 3 7 8\n- 2 6 8\n- 7 89\n- 7 7 2\n2 2 8\n- 8 8 7\n7 7 6\n- 2 2 7\n9 9 7.体直4元组2元';
+assert.equal(api.autoCalculateBet(spaced12).amount,72);
+assert.deepEqual(Array.from(api.scanEntryForDraw({id:'t',original:spaced12,amount:72},'体彩','789'),w=>w.stake),[4,2]);
+assert.equal(api.autoCalculateBet(spaced12.replace('7 89','7 8')).confident,false);
+console.log('PASS spaced digit lists with shared rates');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
