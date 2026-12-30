@@ -592,6 +592,13 @@ assert.equal(api.scanEntryForDraw({id:'t',original:poolPrefixed,amount:50},'福�
 assert.equal(api.scanEntryForDraw({id:'t',original:poolPrefixed,amount:50},'福彩','334')[0].stake,10);
 assert.equal(api.scanEntryForDraw({id:'t',original:poolPrefixed,amount:50},'体彩','345').length,0);
 console.log('PASS pool prefixed group rates');
+const eachDirect10='3D\n160+428+939\n121+223.\n各一直合10元';
+assert.deepEqual([api.autoCalculateBet(eachDirect10).amount,api.autoCalculateBet(eachDirect10).claimed],[10,10]);
+assert.equal(api.scanEntryForDraw({id:'t',original:eachDirect10,amount:10},'福彩','160')[0].stake,2);
+assert.equal(api.scanEntryForDraw({id:'t',original:eachDirect10,amount:10},'福彩','061').length,0);
+assert.equal(api.autoCalculateBet(eachDirect10.replace('各一直','各二直')).amount,20);
+assert.equal(api.autoCalculateBet(eachDirect10.replace('合10','合11')).claimed,11);
+console.log('PASS headed list each direct');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
