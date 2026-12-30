@@ -160,6 +160,8 @@ td:nth-child(5) { width: 48px; }
 .dialog-formula { max-height: 120px; padding: 12px; overflow: auto; border: 1px solid var(--line); background: #f7f9f7; line-height: 2; word-break: break-all; white-space: normal; }
 .dialog-formula.muted { color: var(--muted); }
 .formula-term, .formula-total, .formula-operator { display: inline; }
+.formula-refund { display: inline-flex; align-items: baseline; gap: 0; margin: 2px 3px; padding: 0 4px; border: 2px solid #d84743; border-radius: 4px; background: #fff5f3; white-space: nowrap; }
+.formula-refund::after { content: '退单'; margin-left: 5px; color: #a52320; font-size: 11px; font-weight: 700; }
 .formula-operator { padding: 0 2px; color: var(--muted); }
 .formula-term.diff, .formula-total.diff { padding: 2px 3px; border-radius: 3px; background: #ffd8d4; color: var(--red); font-weight: 800; }
 .compare-field { display: grid; gap: 7px; color: var(--muted); font-size: 13px; }

@@ -96,6 +96,8 @@ const elements = Object.fromEntries([
 const context = {
   betEntries: [{ amount: 1000 }, { amount: -72 }],
   entriesForBetBatch: () => [{ amount: -72 }],
+  betFormulaTerms: rows => rows.flatMap(row => row.refunded ? [row.amount, -row.amount] : [row.amount]),
+  betFormulaRefundStarts: () => new Set(),
   sumMoney: values => values.reduce((sum, value) => sum + Math.round(value * 100), 0) / 100,
   $: id => elements[id],
   money: value => Number(value.toFixed(2)).toString(),

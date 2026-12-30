@@ -205,6 +205,15 @@ function betFormulaTerms(rows) {
     return entry.refunded ? [amount, -amount] : [amount];
   });
 }
+function betFormulaRefundStarts(rows) {
+  const starts = new Set();
+  let index = 0;
+  for (const entry of rows) {
+    if (entry.refunded) starts.add(index);
+    index += entry.refunded ? 2 : 1;
+  }
+  return starts;
+}
 function loadSharedDrawInputs() {
   $('welfareDraw').value = sharedDraws.福彩 || '';
   $('sportsDraw').value = sharedDraws.体彩 || '';
@@ -338,7 +347,8 @@ function renderBetLedger() {
   }).join('') : '<tr><td colspan="8" class="empty-row">没有符合条件的记录</td></tr>';
   const terms = betFormulaTerms(selectedEntries);
   const total = sumMoney(terms);
-  $('betFormulaText').textContent = `${terms.length ? signedMoneyFormula(terms) : '0'}=${money(total)}`;
+  if (terms.length) renderComparedFormula($('betFormulaText'), terms, total, new Set(), false, betFormulaRefundStarts(selectedEntries));
+  else $('betFormulaText').textContent = '0=0';
 }
 
 function sequenceDifference(currentTerms, externalTerms) {
@@ -375,19 +385,29 @@ function sequenceDifference(currentTerms, externalTerms) {
   return { currentFlags, externalFlags };
 }
 
-function renderComparedFormula(element, terms, total, flaggedIndexes = new Set(), totalMismatch = false) {
+function renderComparedFormula(element, terms, total, flaggedIndexes = new Set(), totalMismatch = false, refundStarts = new Set()) {
   element.replaceChildren();
+  let refundGroup = null;
   terms.forEach((value, index) => {
+    if (refundStarts.has(index)) {
+      refundGroup = document.createElement('span');
+      refundGroup.className = 'formula-refund';
+      refundGroup.setAttribute('title', '退单：原金额及对应扣减');
+      refundGroup.setAttribute('aria-label', `退单 ${money(Number(value) || 0)} 扣减 ${money(Math.abs(Number(terms[index + 1]) || 0))}`);
+      element.append(refundGroup);
+    }
+    const parent = refundGroup || element;
     if (index) {
       const operator = document.createElement('span');
       operator.className = 'formula-operator';
       operator.textContent = Number(value) < 0 ? '-' : '+';
-      element.append(operator);
+      parent.append(operator);
     }
     const term = document.createElement('span');
     term.className = `formula-term${flaggedIndexes.has(index) ? ' diff' : ''}`;
     term.textContent = money(index ? Math.abs(Number(value) || 0) : Number(value) || 0);
-    element.append(term);
+    parent.append(term);
+    if (refundGroup && !refundStarts.has(index)) refundGroup = null;
   });
   const equals = document.createElement('span');
   equals.className = 'formula-operator';
@@ -410,11 +430,13 @@ function resetFormulaComparison() {
 function formulaComparison() {
   const input = $('externalBetFormula').value.trim();
   const result = $('betCompareResult');
-  const currentTerms = betFormulaTerms(entriesForBetBatch());
+  const selectedEntries = entriesForBetBatch();
+  const currentTerms = betFormulaTerms(selectedEntries);
+  const refundStarts = betFormulaRefundStarts(selectedEntries);
   const currentTotal = sumMoney(currentTerms);
   if (!input) {
     resetFormulaComparison();
-    renderComparedFormula($('dialogBetFormula'), currentTerms, currentTotal);
+    renderComparedFormula($('dialogBetFormula'), currentTerms, currentTotal, new Set(), false, refundStarts);
     result.className = 'compare-result neutral';
     result.textContent = '请粘贴其他金额合计后再对比';
     return;
@@ -423,7 +445,7 @@ function formulaComparison() {
   const parsed = parseStandaloneFormula(input);
   if (!parsed || parsed.error) {
     resetFormulaComparison();
-    renderComparedFormula($('dialogBetFormula'), currentTerms, currentTotal);
+    renderComparedFormula($('dialogBetFormula'), currentTerms, currentTotal, new Set(), false, refundStarts);
     result.className = 'compare-result warn';
     result.textContent = parsed?.error || '没有识别到可比较的金额';
     return;
@@ -446,7 +468,7 @@ function formulaComparison() {
   let termMismatch = false;
   if (hasTermList) {
     const { currentFlags, externalFlags } = sequenceDifference(currentTerms, externalTerms);
-    renderComparedFormula($('dialogBetFormula'), currentTerms, currentTotal, currentFlags, totalsDiffer);
+    renderComparedFormula($('dialogBetFormula'), currentTerms, currentTotal, currentFlags, totalsDiffer, refundStarts);
     $('externalFormulaPreview').className = 'dialog-formula';
     renderComparedFormula($('externalFormulaPreview'), externalTerms, externalTotal, externalFlags, totalsDiffer);
     const counts = values => values.reduce((map, value) => {
@@ -470,7 +492,7 @@ function formulaComparison() {
     lines.push(missing.length ? `外部缺少：${missing.join('、')}` : '外部没有缺少加数');
     lines.push(extra.length ? `外部多出：${extra.join('、')}` : '外部没有多出加数');
   } else {
-    renderComparedFormula($('dialogBetFormula'), currentTerms, currentTotal, new Set(), totalsDiffer);
+    renderComparedFormula($('dialogBetFormula'), currentTerms, currentTotal, new Set(), totalsDiffer, refundStarts);
     $('externalFormulaPreview').className = 'dialog-formula';
     renderComparedFormula($('externalFormulaPreview'), [], externalTotal, new Set(), totalsDiffer);
   }
@@ -10353,7 +10375,7 @@ $('copyBetFormula').onclick = () => {
   const selectedEntries = entriesForBetBatch();
   const terms = betFormulaTerms(selectedEntries);
   const total = sumMoney(terms);
-  renderComparedFormula($('dialogBetFormula'), terms, total);
+  renderComparedFormula($('dialogBetFormula'), terms, total, new Set(), false, betFormulaRefundStarts(selectedEntries));
   $('dialogBetTotal').textContent = money(total);
   $('externalBetFormula').value = '';
   resetFormulaComparison();
