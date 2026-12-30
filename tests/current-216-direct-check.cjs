@@ -631,6 +631,11 @@ assert.deepEqual(Array.from(api.autoCalculateBet(mixedsum34).calculationAmounts)
 assert.deepEqual(Array.from(api.scanEntryForDraw({id:'t',original:mixedsum34,amount:34},'福彩','245'),w=>w.stake),[2,4,10]);
 assert.equal(api.autoCalculateBet(mixedsum34.replace('合计34','合计35')).claimed,35);
 console.log('PASS basic and sum rows');
+const many222='福\n039 049  127  179  259 269 359 369 379 489\n直1米组2米合计30\n福\n040 044 844 848 855 858\n直1米组2米合计12\n04.48.58飞5米合计15\n总计27\n福\n043 143  643  843 853 873\n直1米组2米合计18\n福014 046  148 158 178  468  568\n直1米组2米合计24\n福\n024 094 124 194 324 328 394 398 524 594 624 694 724 728 794 798\n直组1米合计16*2=32\n福\n450 451 453 454 455 456 457 458 850 851 853 854 855 856 857 858\n直1米组2米合计16*3=48\n福\n252 255 454 455 855 858 900 909 933 939 955 959 977 979\n直组1米合计14*2=28\n福\n855 858 900 909 933 939\n直组1米合计12\n合计12+28+48+32+24+18+15+30=207';
+assert.deepEqual([api.autoCalculateBet(many222).amount,api.autoCalculateBet(many222).claimed],[222,207]);
+assert.deepEqual(Array.from(api.autoCalculateBet(many222).calculationAmounts),[30,18,15,18,21,32,48,28,12]);
+assert.match(api.autoCalculateBet(many222).reasons.join(' '),/少列了 12元/);
+console.log('PASS multi-row subtotal discrepancies');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
