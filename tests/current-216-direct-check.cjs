@@ -599,6 +599,13 @@ assert.equal(api.scanEntryForDraw({id:'t',original:eachDirect10,amount:10},'福�
 assert.equal(api.autoCalculateBet(eachDirect10.replace('各一直','各二直')).amount,20);
 assert.equal(api.autoCalculateBet(eachDirect10.replace('合10','合11')).claimed,11);
 console.log('PASS headed list each direct');
+const fourparts73='福直459+479+374+763+763+166+166+627+963+963+963+963+963+963+963+963+963+963+963+963+461+461+461+461+461+986+101+101+101+101+201+201+201+201+939+939+939+939+939+939+939+939+939+646+284+268+600+600+600+600+239+706+352+352+803+607+605+760+248+523+325+506+825+196+896+979+979+520+039+064\n共70注，0.5元1注35米\n\n福组\n493+067+283+038+168+235+235+026+026+348+691+267\n共12注，1元1注12米\n\n福0369打组六，10米\n\n福定位\n百94\n十36\n个93一倍\n共73';
+assert.deepEqual([api.autoCalculateBet(fourparts73).amount,api.autoCalculateBet(fourparts73).claimed,api.autoCalculateBet(fourparts73).confident],[73,73,true]);
+assert.deepEqual(Array.from(api.autoCalculateBet(fourparts73).calculationAmounts),[35,12,10,16]);
+assert.equal(api.scanEntryForDraw({id:'t',original:fourparts73,amount:73},'福彩','963').filter(w=>w.stake===0.5).length,12);
+assert.ok(api.scanEntryForDraw({id:'t',original:fourparts73,amount:73},'福彩','939').some(w=>w.stake===2));
+assert.equal(api.autoCalculateBet(fourparts73.replace('共70注','共71注')).confident,false);
+console.log('PASS counted blocks with position');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
