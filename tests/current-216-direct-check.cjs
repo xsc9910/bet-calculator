@@ -642,6 +642,14 @@ assert.deepEqual(Array.from(api.autoCalculateBet(groupRows180).calculationAmount
 assert.match(api.autoCalculateBet(groupRows180).reasons.join(' '),/原报少8元/);
 assert.deepEqual(Array.from(api.scanEntryForDraw({id:'t',original:groupRows180,amount:180},'福彩','347'),w=>w.stake),[2,4,4,6]);
 console.log('PASS group subtotal mismatch and winnings');
+const rateConflict60='体直0.3米012.015.016.021.025.026.051.052.056.061.062.065.102.105.106.120.125.126.150.152.156.160.162.165.201.205.206.210.215.216.250.251.256.260.261.265.501.502.506.510.512.516.520.521.526.560.561.562.601.602.605.610.612.615.620.621.625.650.651.652\n共 60 注  60×0.2=12';
+assert.deepEqual([api.autoCalculateBet(rateConflict60).amount,api.autoCalculateBet(rateConflict60).claimed,api.autoCalculateBet(rateConflict60).confident],[18,12,false]);
+assert.match(api.autoCalculateBet(rateConflict60).reasons.join(' '),/单价不一致/);
+assert.equal(api.scanEntryForDraw({id:'t',original:rateConflict60,amount:18},'体彩','012').length,0);
+const correctedRate=rateConflict60.replace('60×0.2=12','60×0.3=18');
+assert.equal(api.autoCalculateBet(correctedRate).confident,true);
+assert.equal(api.scanEntryForDraw({id:'t',original:correctedRate,amount:18},'体彩','012')[0].stake,0.3);
+console.log('PASS headed direct conflicting rate formula');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));

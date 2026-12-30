@@ -6743,6 +6743,10 @@ function parseGroupHeaderRatedAndCounted(value) {
   const numbers=[];for(const line of lines){if(!/^\d{3}(?:[\s、，,.。/+＋\-]+\d{3})*[\s、，,.。/+＋\-]*$/.test(line))return null;numbers.push(...line.match(/\d{3}/g));}
   return {lottery:header[1],rated:rated[1],ratedStake:chineseAmount(rated[2])*2,ratedClaim:Number(rated[3]),numbers,count:Number(count[1]),countClaim:Number(count[2]),claimed:Number(tail[1])};
 }
+function parseHeadedDirectRateFormula(value) {
+  const m=String(value||'').trim().match(/^(福彩体彩|福体|福彩|福|体彩|体|排三|排列三|3D)\s*(?:直选|直|单)\s*(\d+(?:\.\d+)?)\s*(元|米|块)\s*((?:\d{3}[\s、，,.。/;+＋*\-]+)*\d{3})\s*(?:共|合计|共计)\s*(\d+)\s*注\s*(\d+)\s*[×xX*]\s*(\d+(?:\.\d+)?)\s*[=＝]\s*(\d+(?:\.\d+)?)\s*(?:元|米|块)?\s*$/i);
+  return m?{lottery:m[1],stake:Number(m[2]),numbers:m[4].match(/\d{3}/g),count:Number(m[5]),formulaCount:Number(m[6]),formulaRate:Number(m[7]),claimed:Number(m[8])}:null;
+}
 function parseRepeatedGroupSubtotalRows(value) {
   const lines=String(value||'').trim().split(/\r?\n/).map(s=>s.trim()).filter(Boolean);if(lines.length<3)return null;
   let lottery='',claimed='',rows=[];for(let line of lines){const marker=line.match(/^(福彩体彩|福体|福彩|福|体彩|体|排三|排列三|3D)\s*/i);if(marker){lottery=marker[1];line=line.slice(marker[0].length).trim();if(!line)continue;}const total=line.match(/^(?:合计|总计|共计|合|共)\s*(\d+(?:\.\d+)?)\s*(?:元|米|块)?$/);if(total){claimed=Number(total[1]);continue;}
@@ -6890,6 +6894,8 @@ function parseDirectAndRotorSubtotalRows(value) {
   return rows.length>=2&&rows.some(r=>r.rotor)&&rows.some(r=>!r.rotor)?{rows,claimed}:null;
 }
 function autoCalculateBet(text, allowCompound = true) {
+  const directRateFormula=parseHeadedDirectRateFormula(text);
+  if(directRateFormula){const {numbers,count,formulaCount,stake,formulaRate,claimed,lottery}=directRateFormula,amount=Number((numbers.length*stake*lotteryTargets(lottery).length).toFixed(2)),mismatch=numbers.length!==count||count!==formulaCount||stake!==formulaRate;return {amount,claimed,confident:!mismatch,reasons:[`${numbers.length}注直选各${stake}元，共${amount}元；原报算式${formulaCount}×${formulaRate}=${claimed}${stake!==formulaRate?'，单价不一致':''}${numbers.length!==count?'，注数不一致':''}`],...(mismatch?{needs:['请核对注数和每注金额。']}:{})};}
   const groupSubtotalRows=parseRepeatedGroupSubtotalRows(text);
   if(groupSubtotalRows){const amounts=groupSubtotalRows.rows.map(r=>r.numbers.length*r.stake*lotteryTargets(r.lottery).length);return {amount:Number(amounts.reduce((a,b)=>a+b,0).toFixed(2)),claimed:groupSubtotalRows.claimed,confident:true,calculationAmounts:amounts,reasons:groupSubtotalRows.rows.map((r,i)=>`${r.lottery}${r.numbers.length}注组选各${r.stake}元，共${amounts[i]}元；原报${r.subtotal}元${amounts[i]!==r.subtotal?`，原报${amounts[i]>r.subtotal?'少':'多'}${Math.abs(amounts[i]-r.subtotal)}元`:''}`)};}
   const basicAndSum=parseBasicAndSumRows(text);
@@ -8270,6 +8276,8 @@ function settleDanTuoParts(entry, lottery, draw, parts) {
 }
 
 function scanEntryForDraw(entry, lottery, draw) {
+  const directRateFormula=parseHeadedDirectRateFormula(entry.original);
+  if(directRateFormula&&/^\d{3}$/.test(draw)){if(directRateFormula.numbers.length!==directRateFormula.count||directRateFormula.count!==directRateFormula.formulaCount||directRateFormula.stake!==directRateFormula.formulaRate||!lotteryTargets(directRateFormula.lottery).includes(lottery))return [];return directRateFormula.numbers.filter(n=>n===draw).map((n,i)=>makeWinningEntry(entry,lottery,plays.direct.name,n,directRateFormula.stake,plays.direct.prize/plays.direct.base,i));}
   const groupSubtotalRows=parseRepeatedGroupSubtotalRows(entry.original);
   if(groupSubtotalRows&&/^\d{3}$/.test(draw)){const wins=[],set=new Set(draw),sorted=[...draw].sort().join('');if(set.size<2)return [];for(const row of groupSubtotalRows.rows){if(!lotteryTargets(row.lottery).includes(lottery))continue;for(const n of row.numbers)if([...n].sort().join('')===sorted){const p=plays[set.size===2?'group3':'group6'];wins.push(makeWinningEntry(entry,lottery,p.name,n,row.stake,p.prize/p.base,wins.length));}}return wins;}
   const basicAndSum=parseBasicAndSumRows(entry.original);
