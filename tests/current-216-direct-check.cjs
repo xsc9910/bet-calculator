@@ -585,6 +585,13 @@ assert.deepEqual(Array.from(api.autoCalculateBet(twolottery70).calculationAmount
 assert.deepEqual(Array.from(api.scanEntryForDraw({id:'t',original:twolottery70,amount:70},'福彩','480'),w=>w.stake),[4,6]);
 assert.deepEqual(Array.from(api.scanEntryForDraw({id:'t',original:twolottery70,amount:70},'体彩','480'),w=>w.stake),[2,2]);
 console.log('PASS mixed lottery group shorthand');
+const poolPrefixed='034568福彩40组六10组三';
+assert.equal(api.autoCalculateBet(poolPrefixed).amount,50);
+assert.equal(api.autoCalculateBet('体01234 2倍组三 30元组六').amount,50);
+assert.equal(api.scanEntryForDraw({id:'t',original:poolPrefixed,amount:50},'福彩','345')[0].stake,40);
+assert.equal(api.scanEntryForDraw({id:'t',original:poolPrefixed,amount:50},'福彩','334')[0].stake,10);
+assert.equal(api.scanEntryForDraw({id:'t',original:poolPrefixed,amount:50},'体彩','345').length,0);
+console.log('PASS pool prefixed group rates');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));

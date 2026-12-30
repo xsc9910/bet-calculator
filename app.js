@@ -6743,6 +6743,11 @@ function parseGroupHeaderRatedAndCounted(value) {
   const numbers=[];for(const line of lines){if(!/^\d{3}(?:[\s、，,.。/+＋\-]+\d{3})*[\s、，,.。/+＋\-]*$/.test(line))return null;numbers.push(...line.match(/\d{3}/g));}
   return {lottery:header[1],rated:rated[1],ratedStake:chineseAmount(rated[2])*2,ratedClaim:Number(rated[3]),numbers,count:Number(count[1]),countClaim:Number(count[2]),claimed:Number(tail[1])};
 }
+function parsePoolPrefixedGroupRates(value) {
+  const m=String(value||'').trim().match(/^(福彩体彩|福体|福彩|福|体彩|体|排三|排列三|3D)?\s*(\d{4,10})\s*(福彩体彩|福体|福彩|福|体彩|体|排三|排列三|3D)?\s*([零〇一二两三四五六七八九十百千]+|\d+(?:\.\d+)?)\s*(倍|元|米|块)?\s*(组六|组三)\s*([零〇一二两三四五六七八九十百千]+|\d+(?:\.\d+)?)\s*(倍|元|米|块)?\s*(组六|组三)\s*$/i);
+  if(!m||m[6]===m[9]||new Set(m[2]).size!==m[2].length||!plays.group3Multi.prizeBySize[m[2].length]||!plays.group6Multi.prizeBySize[m[2].length]||(m[1]&&m[3]&&m[1]!==m[3]))return null;
+  return {lottery:m[1]||m[3]||'福',pool:m[2],rows:[{type:m[6]==='组六'?'group6Multi':'group3Multi',stake:chineseAmount(m[4])*(m[5]==='倍'?10:1)},{type:m[9]==='组六'?'group6Multi':'group3Multi',stake:chineseAmount(m[7])*(m[8]==='倍'?10:1)}]};
+}
 function completeBasicGroupShorthand(value) {
   return String(value||'').replace(/((?:\d{3}[\s、，,.。/;+＋*\-]+)*\d{3}\s*(?:[零〇一二两三四五六七八九十]+|\d+)\s*(?:直|单)\s*)([零〇一二两三四五六七八九十]+|\d+)(?=\s*(?:🈴️?|合计|共计|合|共)\s*\d)/g,'$1$2组');
 }
@@ -6840,6 +6845,8 @@ function parseDirectAndRotorSubtotalRows(value) {
   return rows.length>=2&&rows.some(r=>r.rotor)&&rows.some(r=>!r.rotor)?{rows,claimed}:null;
 }
 function autoCalculateBet(text, allowCompound = true) {
+  const prefixedPoolRates=parsePoolPrefixedGroupRates(text);
+  if(prefixedPoolRates)return {amount:prefixedPoolRates.rows.reduce((s,r)=>s+r.stake*lotteryTargets(prefixedPoolRates.lottery).length,0),claimed:'',confident:true,reasons:prefixedPoolRates.rows.map(r=>`${prefixedPoolRates.pool}${r.type==='group6Multi'?'组六':'组三'}${r.stake}元`)};
   const completedShorthand=completeBasicGroupShorthand(text);
   if(completedShorthand!==String(text))return autoCalculateBet(completedShorthand,allowCompound);
   const basicThenGroup=parseBasicThenGroupWithTrailingLottery(text);
@@ -8206,6 +8213,8 @@ function settleDanTuoParts(entry, lottery, draw, parts) {
 }
 
 function scanEntryForDraw(entry, lottery, draw) {
+  const prefixedPoolRates=parsePoolPrefixedGroupRates(entry.original);
+  if(prefixedPoolRates&&/^\d{3}$/.test(draw)){if(!lotteryTargets(prefixedPoolRates.lottery).includes(lottery))return [];const set=new Set(draw);if((set.size!==2&&set.size!==3)||![...set].every(d=>prefixedPoolRates.pool.includes(d)))return [];const row=prefixedPoolRates.rows.find(r=>r.type===(set.size===2?'group3Multi':'group6Multi')),p=plays[row.type];return [makeWinningEntry(entry,lottery,p.name,prefixedPoolRates.pool,row.stake,p.prizeBySize[prefixedPoolRates.pool.length]/p.base,0)];}
   const completedShorthand=completeBasicGroupShorthand(entry.original);
   if(completedShorthand!==String(entry.original))return scanEntryForDraw({...entry,original:completedShorthand},lottery,draw);
   const basicThenGroup=parseBasicThenGroupWithTrailingLottery(entry.original);
