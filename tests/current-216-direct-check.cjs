@@ -636,6 +636,12 @@ assert.deepEqual([api.autoCalculateBet(many222).amount,api.autoCalculateBet(many
 assert.deepEqual(Array.from(api.autoCalculateBet(many222).calculationAmounts),[30,18,15,18,21,32,48,28,12]);
 assert.match(api.autoCalculateBet(many222).reasons.join(' '),/少列了 12元/);
 console.log('PASS multi-row subtotal discrepancies');
+const groupRows180='福\n014 115 124 125 145 155 227 245 247 257 277 337 347 377 448 449 457 469 467 478 479 488 499各一组46米\n014 047 145 245 247 257 347 448 449 457 467 478 479 488各二组48米\n248 278 347 349 448 478 488 778 788各二组36米\n248 347 448 478 488 778 788各三组42米\n共172';
+assert.deepEqual([api.autoCalculateBet(groupRows180).amount,api.autoCalculateBet(groupRows180).claimed],[180,172]);
+assert.deepEqual(Array.from(api.autoCalculateBet(groupRows180).calculationAmounts),[46,56,36,42]);
+assert.match(api.autoCalculateBet(groupRows180).reasons.join(' '),/原报少8元/);
+assert.deepEqual(Array.from(api.scanEntryForDraw({id:'t',original:groupRows180,amount:180},'福彩','347'),w=>w.stake),[2,4,4,6]);
+console.log('PASS group subtotal mismatch and winnings');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
