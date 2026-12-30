@@ -24,7 +24,7 @@ global.setTimeout = callback => { callback(); return 0; };
 try {
   let confirmRefund = false;
   const app = Function('localStorage', 'document', 'confirm', 'navigator',
-    `${source}; return { entries: () => betEntries, preview: () => multiPreview, split: splitMultiBetMessages, switchTab, createBetBatch, submitCurrentBetFromCtrl };`
+    `${source}; return { entries: () => betEntries, preview: () => multiPreview, split: splitMultiBetMessages, switchTab, createBetBatch, submitCurrentBetFromCtrl, betFormulaTerms, scanEntryForDraw, batchSummary };`
   )(localStorageMock, documentMock, () => confirmRefund, { clipboard: { writeText() {} } });
 
   assert.deepEqual(app.split('福111直1元\n体222直2元\n福333直3元').map(row=>row.body), ['福111直1元','体222直2元','福333直3元']);
@@ -143,8 +143,15 @@ try {
   const target = beforeRefund[1];
   confirmRefund = true;
   get('betPreviewList').onclick({ target: { closest: selector => selector === '.preview-refund' ? {dataset: {id: target.id, record: target.record}} : null } });
-  assert.equal(app.entries().length, beforeRefund.length - 1);
-  assert.ok(!app.entries().some(entry => entry.id === target.id));
+  assert.equal(app.entries().length, beforeRefund.length);
+  assert.deepEqual(app.entries().map(entry => entry.id), beforeRefund.map(entry => entry.id));
+  assert.equal(app.entries()[1].refunded, true);
+  assert.equal(app.entries()[1].record, target.record);
+  assert.ok(app.entries()[1].refundedAt);
+  assert.deepEqual(app.scanEntryForDraw(app.entries()[1], '福彩', '111'), []);
+  assert.deepEqual(app.betFormulaTerms([beforeRefund[0], app.entries()[1], beforeRefund[2]]), [beforeRefund[0].amount, target.amount, -target.amount, beforeRefund[2].amount]);
+  assert.match(get('betPreviewList').innerHTML, /已退/);
+  assert.match(get('betLedgerBody').innerHTML, /已退/);
   assert.ok(app.entries().some(entry => entry.id === beforeRefund[0].id));
   get('multiLineMode').checked = true;
   multiInput.value = sharedPlay;
@@ -236,7 +243,7 @@ try {
   assert.deepEqual(readSummary(), [activeSummary[0] + 2, activeSummary[1] + 3, activeSummary[2] + 1]);
   app.switchTab('intake');
   assert.deepEqual(readSummary(), activeSummary);
-  console.log('PASS 退单仅删除选中的投注');
+  console.log('PASS 退单保留原位并扣除');
   console.log('PASS 多条自动试算开关、右侧原文顺序、确认记录及手动试算');
 } finally {
   global.setTimeout = originalSetTimeout;

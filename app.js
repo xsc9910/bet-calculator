@@ -199,6 +199,12 @@ function entriesForBetBatch(filter = currentBetBatchFilter) {
   const batchId = filter === 'active' ? activeBetBatchId : filter;
   return betEntries.filter(entry => entryBatchId(entry) === batchId);
 }
+function betFormulaTerms(rows) {
+  return rows.flatMap(entry => {
+    const amount = Number(entry.amount) || 0;
+    return entry.refunded ? [amount, -amount] : [amount];
+  });
+}
 function loadSharedDrawInputs() {
   $('welfareDraw').value = sharedDraws.福彩 || '';
   $('sportsDraw').value = sharedDraws.体彩 || '';
@@ -213,7 +219,7 @@ function removeBatchWins(batchId, { deleteBatch = false, automaticOnly = false }
 }
 function batchSummary(batchId) {
   const rows = betEntries.filter(entry => entryBatchId(entry) === batchId);
-  return { count: rows.length, total: sumMoney(rows.map(entry => entry.amount)) };
+  return { count: rows.length, total: sumMoney(betFormulaTerms(rows)) };
 }
 function batchLabel(batchId) {
   const batch = betBatches.find(item => item.id === batchId);
@@ -237,7 +243,7 @@ function renderBetSummary() {
     : activePanel === 'ledger' ? selectedWinningBatchId() : 'active';
   const rows = entriesForBetBatch(filter);
   $('betCount').textContent = rows.length;
-  $('betTotal').textContent = money(sumMoney(rows.map(entry => entry.amount)));
+  $('betTotal').textContent = money(sumMoney(betFormulaTerms(rows)));
   $('anomalyCount').textContent = rows.filter(entry => anomalyFor(entry)).length;
 }
 
@@ -319,19 +325,19 @@ function renderBetLedger() {
     const displayNumber = currentBetBatchFilter === 'all'
       ? `${batchLabel(entryBatchId(e))}-${batchNumber}`
       : String(batchNumber);
-    return `<tr>
-      <td>第${displayNumber}条</td>
+    return `<tr${e.refunded ? ' class="refunded-entry"' : ''}>
+      <td>第${displayNumber}条${e.refunded ? ' <span class="refund-tag">已退</span>' : ''}</td>
       <td><span class="tag ${targets.length > 1 ? 'mixed' : targets[0] === '体彩' ? 'sports' : 'welfare'}">${targets.length > 1 ? '福+体' : targets[0]}</span></td>
       <td>${e.sender || e.messageTime ? `<small class="chat-source">${escapeHtml([e.sender, e.messageTime].filter(Boolean).join(' · '))}</small>` : ''}${e.original ? escapeHtml(e.original) : '<span class="muted">历史金额记录</span>'}</td>
-      <td><span class="readonly-amount">${money(Number(e.amount) || 0)}</span></td>
+      <td><span class="readonly-amount">${money(Number(e.amount) || 0)}</span>${e.refunded ? ` <span class="refund-tag">已扣${money(Number(e.amount) || 0)}</span>` : ''}</td>
       <td><span class="readonly-amount ${noteCount == null ? 'muted' : ''}">${noteCount == null ? '--' : noteCount}</span></td>
       <td><span class="readonly-amount ${e.claimed === '' || e.claimed == null ? 'muted' : ''}">${e.claimed === '' || e.claimed == null ? '--' : money(Number(e.claimed))}</span></td>
       <td class="${anomaly ? 'anomaly' : 'matched'}">${anomaly || '相符'}</td>
       <td><button class="icon-btn delete-bet" data-id="${e.id}" title="删除" aria-label="删除">×</button></td>
     </tr>`;
   }).join('') : '<tr><td colspan="8" class="empty-row">没有符合条件的记录</td></tr>';
-  const terms = selectedEntries.map(e => Number(e.amount) || 0);
-  const total = sumMoney(selectedEntries.map(entry => entry.amount));
+  const terms = betFormulaTerms(selectedEntries);
+  const total = sumMoney(terms);
   $('betFormulaText').textContent = `${terms.length ? signedMoneyFormula(terms) : '0'}=${money(total)}`;
 }
 
@@ -404,7 +410,7 @@ function resetFormulaComparison() {
 function formulaComparison() {
   const input = $('externalBetFormula').value.trim();
   const result = $('betCompareResult');
-  const currentTerms = entriesForBetBatch().map(entry => Number(entry.amount) || 0);
+  const currentTerms = betFormulaTerms(entriesForBetBatch());
   const currentTotal = sumMoney(currentTerms);
   if (!input) {
     resetFormulaComparison();
@@ -730,10 +736,11 @@ function renderBetPreview() {
   $('betPreviewList').innerHTML = recent.length ? recent.map(entry => {
     const anomaly = anomalyFor(entry);
     const targets = entryLotteryTargets(entry);
-    return `<article class="bet-preview-item">
+    return `<article class="bet-preview-item${entry.refunded ? ' refunded-entry' : ''}">
       <div class="bet-preview-meta">
         ${entry.previewIndex ? `<span>第${entry.previewIndex}条</span>` : `<time>时间：${formatBetTime(entry.createdAt)}</time>`}
         <span class="batch-tag">${escapeHtml(batchLabel(entryBatchId(entry)))}</span>
+        ${entry.refunded ? '<span class="refund-tag">已退</span>' : ''}
         <span class="tag ${targets.length > 1 ? 'mixed' : targets[0] === '体彩' ? 'sports' : 'welfare'}">${targets.length > 1 ? '福+体' : targets[0]}</span>
       </div>
       <div class="bet-preview-copy">${entry.sender || entry.messageTime ? `<small class="chat-source">${escapeHtml([entry.sender, entry.messageTime].filter(Boolean).join(' · '))}</small>` : ''}${escapeHtml(entry.original)}</div>
@@ -741,9 +748,9 @@ function renderBetPreview() {
         <strong>${entry.amount === '' ? '--' : money(Number(entry.amount) || 0)}</strong>
         ${entry.pending
           ? `<span class="${entry.blocked || anomaly ? 'preview-anomaly' : ''}">${entry.blocked ? '需人工处理' : anomaly ? `待记录 · ${anomaly}` : '待记录'}</span>`
-          : `<span class="${anomaly ? 'preview-anomaly' : 'preview-ok'}">${anomaly || (entry.previewIndex ? '已记录' : '金额相符')}</span>
+          : `<span class="${entry.refunded || anomaly ? 'preview-anomaly' : 'preview-ok'}">${entry.refunded ? '已退 · 已扣除' : anomaly || (entry.previewIndex ? '已记录' : '金额相符')}</span>
              <button class="preview-detail" data-record="${entry.record}" type="button">详</button>
-             <button class="preview-refund" data-id="${entry.id}" data-record="${entry.record}" type="button">退</button>`}
+             ${entry.refunded ? '' : `<button class="preview-refund" data-id="${entry.id}" data-record="${entry.record}" type="button">退</button>`}`}
       </div>
     </article>`;
   }).join('') : `<div class="bet-preview-empty">${query ? '当前统计中没有匹配的下注原文。' : isMulti ? '试算后，投注内容会从最新一条开始显示。' : '计算并记录后，投注内容会显示在这里。'}</div>`;
@@ -8297,6 +8304,7 @@ function settleDanTuoParts(entry, lottery, draw, parts) {
 }
 
 function scanEntryForDraw(entry, lottery, draw) {
+  if (entry.refunded) return [];
   const rawAdjacentDirect=parseAdjacentNumberPlaySegments(entry.original);
   if(rawAdjacentDirect&&rawAdjacentDirect.length>=2&&rawAdjacentDirect.every(p=>p.direct>0&&!p.group)&&/^\d{3}$/.test(draw)){const wins=[];for(const part of rawAdjacentDirect)if(lotteryTargets(part.lottery).includes(lottery))for(const n of part.numbers)if(n===draw)wins.push(makeWinningEntry(entry,lottery,plays.direct.name,n,part.direct,plays.direct.prize/plays.direct.base,wins.length));return wins;}
   const rewrittenTwoCode=rewriteHeadedTwoCodeShared(entry.original);
@@ -9773,11 +9781,10 @@ $('betPreviewList').onclick = event => {
   if (!refundButton) return;
   if (!confirm(`确定退掉第${refundButton.dataset.record}条投注？`)) return;
   const refunded = betEntries.find(entry => entry.id === refundButton.dataset.id);
-  if (!refunded) return;
+  if (!refunded || refunded.refunded) return;
   saveWinningState(entries.filter(entry => sourceBetForWinningEntry(entry)?.id !== refunded.id));
-  betEntries = betEntries
-    .filter(entry => entry.id !== refundButton.dataset.id)
-    .map((entry, index) => ({ ...entry, record: index + 1 }));
+  betEntries = betEntries.map(entry => entry.id === refunded.id
+    ? { ...entry, refunded: true, refundedAt: new Date().toISOString() } : entry);
   saveBetEntries();
   render();
   toast('该条投注已退掉');
@@ -10344,7 +10351,7 @@ $('betLedgerBody').onclick = e => {
 };
 $('copyBetFormula').onclick = () => {
   const selectedEntries = entriesForBetBatch();
-  const terms = selectedEntries.map(entry => Number(entry.amount) || 0);
+  const terms = betFormulaTerms(selectedEntries);
   const total = sumMoney(terms);
   renderComparedFormula($('dialogBetFormula'), terms, total);
   $('dialogBetTotal').textContent = money(total);
