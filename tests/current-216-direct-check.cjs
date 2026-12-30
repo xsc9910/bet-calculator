@@ -623,6 +623,12 @@ assert.ok(api.scanEntryForDraw({id:'t',original:mixed150recent,amount:150},'福�
 assert.equal(api.scanEntryForDraw({id:'t',original:mixed150recent,amount:150},'体彩','468').length,0);
 assert.equal(api.autoCalculateBet(mixed150recent.replace('488组一倍直10倍','488未知')).confident,false);
 console.log('PASS position followed by mixed group rows');
+const mixedsum34='福，.245.227.128 236组选2倍直选1倍合24。\n\n和值11，一倍合10，\n\n合计34';
+assert.deepEqual([api.autoCalculateBet(mixedsum34).amount,api.autoCalculateBet(mixedsum34).claimed],[34,34]);
+assert.deepEqual(Array.from(api.autoCalculateBet(mixedsum34).calculationAmounts),[24,10]);
+assert.deepEqual(Array.from(api.scanEntryForDraw({id:'t',original:mixedsum34,amount:34},'福彩','245'),w=>w.stake),[2,4,10]);
+assert.equal(api.autoCalculateBet(mixedsum34.replace('合计34','合计35')).claimed,35);
+console.log('PASS basic and sum rows');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));
