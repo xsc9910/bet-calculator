@@ -606,6 +606,10 @@ assert.equal(api.scanEntryForDraw({id:'t',original:fourparts73,amount:73},'福�
 assert.ok(api.scanEntryForDraw({id:'t',original:fourparts73,amount:73},'福彩','939').some(w=>w.stake===2));
 assert.equal(api.autoCalculateBet(fourparts73.replace('共70注','共71注')).confident,false);
 console.log('PASS counted blocks with position');
+for(const [raw,expected] of [['福123单1元',1],['福123单选1元',1],['123 456福单选各1元',2],['福单选1元\n123 456',2],['福123 456单选一倍',4],['体单选\n123+456\n各一直合4元',4],['福123单2元组1元',3],['体单选0.5元\n123+123',1]])assert.equal(api.autoCalculateBet(raw).amount,expected,raw);
+assert.deepEqual(Array.from(api.scanEntryForDraw({id:'t',original:'福单选1元\n123 123',amount:2},'福彩','123'),w=>w.stake),[1,1]);
+assert.equal(api.scanEntryForDraw({id:'t',original:'福123单选1元',amount:1},'福彩','132').length,0);
+console.log('PASS single select amount and order');
 const fushi='福   459   直选复试两倍合计24';
 assert.deepEqual([api.autoCalculateBet(fushi).amount,api.autoCalculateBet(fushi).claimed],[24,24]);
 assert.ok(api.scanEntryForDraw({id:'t',original:fushi,amount:24},'福彩','954').some(w=>w.stake===4));

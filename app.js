@@ -6743,6 +6743,14 @@ function parseGroupHeaderRatedAndCounted(value) {
   const numbers=[];for(const line of lines){if(!/^\d{3}(?:[\s、，,.。/+＋\-]+\d{3})*[\s、，,.。/+＋\-]*$/.test(line))return null;numbers.push(...line.match(/\d{3}/g));}
   return {lottery:header[1],rated:rated[1],ratedStake:chineseAmount(rated[2])*2,ratedClaim:Number(rated[3]),numbers,count:Number(count[1]),countClaim:Number(count[2]),claimed:Number(tail[1])};
 }
+function parseSimpleSingleSelect(value) {
+  const text=String(value||'').trim(),lottery='(福彩体彩|福体|福彩|福|体彩|体|排三|排列三|3D)',nums='((?:\\d{3}[\\s、，,.。/;+＋*\\-]+)*\\d{3})',rate='([零〇一二两三四五六七八九十百]+|\\d+(?:\\.\\d+)?)(元|米|块|倍)';
+  const suffix=text.match(new RegExp(`^${lottery}?\\s*${nums}\\s*单选\\s*(?:各)?\\s*${rate}\\s*[。.]?$`,'i'));
+  const prefix=text.match(new RegExp(`^${lottery}?\\s*单选\\s*(?:各)?\\s*${rate}\\s*[\\r\\n]+\\s*${nums}\\s*[。.]?$`,'i'));
+  if(suffix)return {lottery:suffix[1]||'福',numbers:suffix[2].match(/\d{3}/g),stake:chineseAmount(suffix[3])*(suffix[4]==='倍'?2:1)};
+  if(prefix)return {lottery:prefix[1]||'福',numbers:prefix[4].match(/\d{3}/g),stake:chineseAmount(prefix[2])*(prefix[3]==='倍'?2:1)};
+  return null;
+}
 function parseCountedBlocksWithPosition(value) {
   const blocks=String(value||'').trim().split(/\r?\n\s*\r?\n/).map(s=>s.trim()).filter(Boolean);if(blocks.length!==4)return null;
   const first=blocks[0].replace(/^(福彩|福|体彩|体|排三|排列三|3D)\s*(直选|直|单|组选|组)\s*(?=\d)/i,'$1$2\n');
@@ -6860,6 +6868,8 @@ function parseDirectAndRotorSubtotalRows(value) {
   return rows.length>=2&&rows.some(r=>r.rotor)&&rows.some(r=>!r.rotor)?{rows,claimed}:null;
 }
 function autoCalculateBet(text, allowCompound = true) {
+  const simpleSingleSelect=parseSimpleSingleSelect(text);
+  if(simpleSingleSelect)return {amount:Number((simpleSingleSelect.numbers.length*simpleSingleSelect.stake*lotteryTargets(simpleSingleSelect.lottery).length).toFixed(2)),claimed:'',confident:true,reasons:[`${simpleSingleSelect.numbers.length}注单选，各${simpleSingleSelect.stake}元`]};
   const countedBlocks=parseCountedBlocksWithPosition(text);
   if(countedBlocks){const poolResult=autoCalculateBet(countedBlocks.pool,false),a=countedBlocks.a,b=countedBlocks.b,positions=countedBlocks.position.reduce((s,p)=>s*p.length,1),amounts=[a.numbers.length*a.stake*lotteryTargets(a.lottery).length,b.numbers.length*b.stake*lotteryTargets(b.lottery).length,Number(poolResult.amount),positions*countedBlocks.stake*lotteryTargets(countedBlocks.lottery).length],mismatch=a.numbers.length!==a.count||b.numbers.length!==b.count||amounts[0]!==a.claimed||amounts[1]!==b.claimed||!poolResult.confident;return {amount:Number(amounts.reduce((x,y)=>x+y,0).toFixed(2)),claimed:countedBlocks.claimed,confident:!mismatch,calculationAmounts:amounts,reasons:[`${a.numbers.length}注直选${amounts[0]}元`,`${b.numbers.length}注组选${amounts[1]}元`,`组六${amounts[2]}元`,`定位${positions}注${amounts[3]}元`],...(mismatch?{needs:['请核对各段注数和小计。']}:{})};}
   const headedEachDirect=parseHeadedListEachDirect(text);
@@ -8232,6 +8242,8 @@ function settleDanTuoParts(entry, lottery, draw, parts) {
 }
 
 function scanEntryForDraw(entry, lottery, draw) {
+  const simpleSingleSelect=parseSimpleSingleSelect(entry.original);
+  if(simpleSingleSelect&&/^\d{3}$/.test(draw)){if(!lotteryTargets(simpleSingleSelect.lottery).includes(lottery))return [];return simpleSingleSelect.numbers.filter(n=>n===draw).map((n,i)=>makeWinningEntry(entry,lottery,plays.direct.name,n,simpleSingleSelect.stake,plays.direct.prize/plays.direct.base,i));}
   const countedBlocks=parseCountedBlocksWithPosition(entry.original);
   if(countedBlocks&&/^\d{3}$/.test(draw)){if(!autoCalculateBet(entry.original,false).confident)return [];let wins=[countedBlocks.first,countedBlocks.second,countedBlocks.pool].flatMap((part,index)=>scanEntryForDraw({...entry,original:part,amount:autoCalculateBet(part,false).amount},lottery,draw).map(w=>({...w,id:`${w.id}-countedblock-${index}`})));if(lotteryTargets(countedBlocks.lottery).includes(lottery)){const counts=countedBlocks.position.map((digits,i)=>[...digits].filter(d=>d===draw[i]).length),count=counts.reduce((a,b)=>a*b,1);for(let i=0;i<count;i++)wins.push(makeWinningEntry(entry,lottery,plays.direct.name,draw,countedBlocks.stake,plays.direct.prize/plays.direct.base,wins.length));}return wins;}
   const headedEachDirect=parseHeadedListEachDirect(entry.original);
