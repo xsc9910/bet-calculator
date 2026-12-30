@@ -6,7 +6,8 @@ for(const [marker,factor,target] of [['福',1,'福彩'],['体',1,'体彩'],['福
  const total=(350+amount)*factor,input=`${marker}，2的胆，50\n${marker}，7的胆，70\n${marker}，9的胆，200\n${marker}，组三，30\n${marker}，和值${category}，${amount}\n合计${total}`;
  const result=api.autoCalculateBet(input);assert.deepEqual([result.amount,result.claimed,result.confident],[total,total,true],JSON.stringify({input,result}));
  assert.ok(result.reasons.some(reason=>reason.includes(`和值${category}`)),JSON.stringify(result));
- const wins=api.scanEntryForDraw({id:'x',original:input,amount:result.amount},target,'729');assert.deepEqual(wins.map(w=>w.stake),category==='大'||category==='双'?[50,70,200,amount]:[50,70,200]);checks++;
+ // 用户明确要求和值大小单双在此只计金额；赔率未确认时不自动核奖。
+ const wins=api.scanEntryForDraw({id:'x',original:input,amount:result.amount},target,'729');assert.deepEqual(wins.map(w=>w.stake),[50,70,200]);checks++;
 }
 assert.deepEqual([api.autoCalculateBet(text).amount,api.autoCalculateBet(text).claimed],[450,450]);
 console.log(`DAN_PACK_SUM_CATEGORY passed=${checks+1}`);

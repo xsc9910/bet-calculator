@@ -1,7 +1,7 @@
 const fs=require('fs'),assert=require('assert/strict');
 const el=()=>({value:'',checked:false,options:[],style:{},classList:{toggle(){},add(){},remove(){}},replaceChildren(){},append(){},setAttribute(){}});
 const api=Function('localStorage','document','confirm','navigator',fs.readFileSync('app.js','utf8')+';return {autoCalculateBet,scanEntryForDraw};')({getItem(){return null;},setItem(){}},{getElementById:el,querySelectorAll(){return [];},createElement:el},()=>false,{});
-for(const [marker,targets] of [['福',['福彩']],['体',['体彩']],['福体',['福彩','体彩']]]) for(const [play,stake] of [['豹子全包10米',10],['豹子全包20元',20],['豹子全包1元',1],['豹子全包一倍',10],['豹子全包2倍',20],['豹子全包各1米',10],['豹子各1米',10]]) {
+for(const [marker,targets] of [['福',['福彩']],['体',['体彩']],['福体',['福彩','体彩']]]) for(const [play,stake] of [['豹子全包10米',10],['豹子全包20元',20],['豹子全包1元',1],['豹子全包一倍',20],['豹子全包2倍',40],['豹子全包各1米',10],['豹子各1米',10]]) {
  const text=marker+play,amount=stake*targets.length,result=api.autoCalculateBet(text);
  assert.equal(result.amount,amount,JSON.stringify({text,result}));
  for(const lottery of ['福彩','体彩']) {

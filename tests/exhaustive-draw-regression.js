@@ -35,7 +35,7 @@ const bets = [
   {name:'明确一码定位',text:'体十位4个位7一码定位各一倍',amount:20,games:['体彩'],prize:draw=>(draw[1]==='4'?95:0)+(draw[2]==='7'?95:0)},
   {name:'和值',text:'福和值6一倍',amount:10,games:['福彩'],prize:draw=>[...draw].reduce((s,d)=>s+Number(d),0)===6?320:0},
   {name:'跨度',text:'体跨度4一倍',amount:10,games:['体彩'],prize:draw=>Math.max(...draw)-Math.min(...draw)===4?65:0},
-  {name:'豹子全包',text:'福豹子全包一倍',amount:10,games:['福彩'],prize:draw=>new Set(draw).size===1?800:0},
+  {name:'豹子全包',text:'福豹子全包一倍',amount:20,games:['福彩'],prize:draw=>new Set(draw).size===1?1600:0},
   {name:'福体直选',text:'福体123直1倍',amount:4,games:['福彩','体彩'],prize:draw=>draw==='123'?1900:0},
   {name:'福体四码组六',text:'福体1234组六1倍',amount:20,games:['福彩','体彩'],prize:draw=>pool(draw,'1234',3)?380:0},
   {name:'两项复式各自金额',text:'福2358组六二十组三十元',amount:30,games:['福彩'],prize:draw=>(pool(draw,'2358',3)?760:0)+(pool(draw,'2358',2)?260:0)},
