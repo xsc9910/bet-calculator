@@ -216,7 +216,7 @@ function betFormulaRefundStarts(rows) {
 }
 function betFormulaWithRefundLabels(rows) {
   const terms = betFormulaTerms(rows), starts = betFormulaRefundStarts(rows);
-  const expression = terms.map((value, index) => `${index && Number(value) >= 0 ? '+' : ''}${money(Number(value) || 0)}${starts.has(index - 1) ? '【退单】' : ''}`).join('');
+  const expression = terms.map((value, index) => `${index && Number(value) >= 0 ? '+' : ''}${money(Number(value) || 0)}${starts.has(index - 1) ? '退' : ''}`).join('');
   return `${expression || '0'}=${money(sumMoney(terms))}`;
 }
 function loadSharedDrawInputs() {
@@ -513,8 +513,8 @@ function formulaComparison() {
 function parseStandaloneFormula(value) {
   const raw = String(value || '');
   const symbols = raw.replace(/＋/g, '+').replace(/[－−–—]/g, '-').replace(/＝/g, '=');
-  const refundMarkers = [...symbols.matchAll(/【退单】/g)].map(match => ({ start: match.index, end: match.index + match[0].length }));
-  const normalized = symbols.replace(/【退单】/g, marker => ' '.repeat(marker.length));
+  const refundMarkers = [...symbols.matchAll(/【退单】|退/g)].map(match => ({ start: match.index, end: match.index + match[0].length }));
+  const normalized = symbols.replace(/【退单】|退/g, marker => ' '.repeat(marker.length));
   if (!normalized.trim()) return null;
   const equalsAt = normalized.indexOf('=');
   const left = equalsAt < 0 ? normalized : normalized.slice(0, equalsAt);
@@ -619,7 +619,14 @@ function renderStandaloneMarkedText(id, raw, ranges, refundRanges = []) {
       appendRegion(target, offset, refund.start);
       const marked = document.createElement('span'); marked.className = 'refund-annotation';
       marked.setAttribute('title', '退单：原金额及对应扣减');
-      appendRegion(marked, refund.start, refund.end); target.append(marked); offset = refund.end;
+      const label = raw.slice(refund.start, refund.end).match(/(?:【退单】|退)$/);
+      const markerStart = label ? refund.end - label[0].length : refund.end;
+      appendRegion(marked, refund.start, markerStart);
+      if (label) {
+        const marker = document.createElement('span'); marker.className = 'refund-marker';
+        const small = document.createElement('span'); small.textContent = label[0]; marker.append(small); marked.append(marker);
+      }
+      target.append(marked); offset = refund.end;
     }
     appendRegion(target, offset, raw.length);
   };
@@ -716,7 +723,7 @@ function resizeStandaloneFormulaInputs() {
 }
 
 function stripPastedFormulaThousands(field, event) {
-  const clean = value => value.replace(/(?<![\d,，])\d+(?:[,，]\d{3})+(?:\.\d+)?(?![\d,，])/g, amount => amount.replace(/[,，]/g, ''));
+  const clean = value => value.replace(/【退单】/g, '退').replace(/(?<![\d,，])\d+(?:[,，]\d{3})+(?:\.\d+)?(?![\d,，])/g, amount => amount.replace(/[,，]/g, ''));
   const raw=field.value, start=field.selectionStart, end=field.selectionEnd, next=clean(raw);
   if(next===raw)return;
   field.value=next;

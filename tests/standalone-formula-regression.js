@@ -77,7 +77,7 @@ const stripStart=source.indexOf('function stripPastedFormulaThousands(');
 const stripEnd=source.indexOf("['standaloneCurrentFormula'",stripStart);
 assert.ok(stripStart>=0&&stripEnd>stripStart);
 const strip=vm.runInNewContext(`${source.slice(stripStart,stripEnd)}\nstripPastedFormulaThousands`);
-for(const [raw,expected] of [['1,234.50+6,789=8,023.50','1234.50+6789=8023.50'],['1，234+5，678','1234+5678'],['1000,000','1000000'],['1,23+2','1,23+2'],['1,2345+2','1,2345+2']]){
+for(const [raw,expected] of [['1,234.50+6,789=8,023.50','1234.50+6789=8023.50'],['1，234+5，678','1234+5678'],['1000,000','1000000'],['1,23+2','1,23+2'],['1,2345+2','1,2345+2'],['20+10-10【退单】=20','20+10-10退=20']]){
   const field={value:raw,selectionStart:raw.length,selectionEnd:raw.length,setSelectionRange(a,b){this.selectionStart=a;this.selectionEnd=b;}};
   strip(field,{inputType:'insertFromPaste'});assert.equal(field.value,expected);assert.equal(field.selectionStart,expected.length);
 }

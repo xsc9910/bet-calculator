@@ -48,12 +48,14 @@ try {
   assert.equal(first.get('dialogBetFormula').textContent, '20+10-10+30=50');
   assert.equal(first.get('dialogBetFormula').children.find(child=>child.className==='formula-refund').textContent, '+10-10');
   first.get('copyBetFormulaConfirm').onclick();
-  assert.equal(first.copied(), '20+10-10【退单】+30=50');
+  assert.equal(first.copied(), '20+10-10退+30=50');
   const marked=first.app.parse(first.copied());
   assert.deepEqual(marked.terms, [20,10,-10,30]);
   assert.deepEqual(marked.refundStarts, [1]);
   assert.equal(marked.total,50);
-  assert.equal(marked.raw.slice(marked.refundRanges[0].start,marked.refundRanges[0].end),'+10-10【退单】');
+  assert.equal(marked.raw.slice(marked.refundRanges[0].start,marked.refundRanges[0].end),'+10-10退');
+  assert.deepEqual(first.app.parse('20+10-10【退单】+30=50').refundStarts,[1]);
+  assert.deepEqual(first.app.parse('4-4退+7-7退+3=3').refundStarts,[0,2]);
   assert.deepEqual(first.app.parse('4-4【退单】+7-7【退单】+3=3').refundStarts,[0,2]);
   assert.ok(first.app.parse('20+10-9【退单】=21').error);
   assert.ok(first.app.parse('20【退单】=20').error);
