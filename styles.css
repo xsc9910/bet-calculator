@@ -180,6 +180,7 @@ td:nth-child(5) { width: 48px; }
 .standalone-editor.has-highlights textarea { color: transparent; caret-color: var(--ink); }
 .standalone-highlight .diff { border-radius: 2px; color: #9d201b; background: #ffd8d4; }
 .standalone-formula-previews .diff { border-radius: 2px; color: #9d201b; background: #ffd8d4; font-weight: 700; }
+.standalone-highlight .refund-annotation, .standalone-formula-previews .refund-annotation { border-radius: 2px; box-shadow: inset 0 0 0 2px #d84743; background: #fff0ed; }
 .standalone-compare-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .standalone-formula-previews { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
 .standalone-formula-previews > div { display: grid; min-width: 0; gap: 7px; }

@@ -5,6 +5,7 @@ const storage = new Map();
 const localStorage = { getItem(key) { return storage.get(key) ?? null; }, setItem(key, value) { storage.set(key, String(value)); }, removeItem(key) { storage.delete(key); } };
 function createApp() {
   const elements = new Map();
+  let copied = '';
   const element = () => {
     let text = '';
     return { value: '', checked: false, options: [], style: {}, className: '', innerHTML: '', children: [],
@@ -15,15 +16,16 @@ function createApp() {
       focus() {}, setAttribute() {}, showModal() {}, close() {}, click() {} };
   };
   const get = id => { if (!elements.has(id)) elements.set(id, element()); return elements.get(id); };
-  const document = { getElementById: get, querySelectorAll() { return []; }, createElement: element };
+  const document = { getElementById: get, querySelectorAll() { return []; }, createElement: element, createTextNode(text) { return {textContent:String(text)}; } };
   const app = Function('localStorage', 'document', 'confirm', 'navigator', `${source}; return {
     seed() { betBatches=[{id:'one',label:'一群'},{id:'two',label:'二群'}];activeBetBatchId='one';currentBetBatchFilter='active';saveBetBatches();localStorage.setItem(ACTIVE_BET_BATCH_KEY,'one');
       betEntries=[{id:'a',batchId:'one',record:1,original:'福123直20元',amount:20},{id:'b',batchId:'one',record:2,original:'福456直10元',amount:10},{id:'c',batchId:'one',record:3,original:'福789直30元',amount:30},{id:'d',batchId:'two',record:4,original:'福456直5元',amount:5}];saveBetEntries();
       saveWinningState([{id:'auto-win-b-福彩-0',sourceBetId:'b',batchId:'one',lottery:'福彩',prize:9500},{id:'auto-win-d-福彩-0',sourceBetId:'d',batchId:'two',lottery:'福彩',prize:4750}]);render(); },
     rows:()=>betEntries, wins:()=>entries, terms:filter=>betFormulaTerms(entriesForBetBatch(filter)), summary:batchSummary, scan:scanEntryForDraw, render,
-    renderFormula(rows, target) { const terms=betFormulaTerms(rows); renderComparedFormula(target,terms,sumMoney(terms),new Set(),false,betFormulaRefundStarts(rows)); }
-  };`)(localStorage, document, () => true, { clipboard: { writeText() {} } });
-  return { app, get };
+    renderFormula(rows, target) { const terms=betFormulaTerms(rows); renderComparedFormula(target,terms,sumMoney(terms),new Set(),false,betFormulaRefundStarts(rows)); },
+    labels:betFormulaWithRefundLabels, parse:parseStandaloneFormula
+  };`)(localStorage, document, () => true, { clipboard: { writeText(value) { copied=value; return Promise.resolve(); } } });
+  return { app, get, copied:()=>copied };
 }
 const oldTimeout = global.setTimeout; global.setTimeout = fn => { fn(); return 0; };
 try {
@@ -45,10 +47,33 @@ try {
   first.get('copyBetFormula').onclick();
   assert.equal(first.get('dialogBetFormula').textContent, '20+10-10+30=50');
   assert.equal(first.get('dialogBetFormula').children.find(child=>child.className==='formula-refund').textContent, '+10-10');
+  first.get('copyBetFormulaConfirm').onclick();
+  assert.equal(first.copied(), '20+10-10【退单】+30=50');
+  const marked=first.app.parse(first.copied());
+  assert.deepEqual(marked.terms, [20,10,-10,30]);
+  assert.deepEqual(marked.refundStarts, [1]);
+  assert.equal(marked.total,50);
+  assert.equal(marked.raw.slice(marked.refundRanges[0].start,marked.refundRanges[0].end),'+10-10【退单】');
+  assert.deepEqual(first.app.parse('4-4【退单】+7-7【退单】+3=3').refundStarts,[0,2]);
+  assert.ok(first.app.parse('20+10-9【退单】=21').error);
+  assert.ok(first.app.parse('20【退单】=20').error);
+  assert.ok(first.app.parse('20=20【退单】').error);
+  assert.deepEqual(first.app.parse('20+10-10+30=50').refundStarts,[]);
   first.get('externalBetFormula').value='20+10-10+30=50';
   first.get('compareBetFormula').onclick();
   assert.match(first.get('betCompareResult').textContent, /总金额一致/);
   assert.equal(first.get('dialogBetFormula').children.filter(child=>child.className==='formula-refund').length, 1);
+  first.get('externalBetFormula').value=first.copied();
+  first.get('compareBetFormula').onclick();
+  assert.match(first.get('betCompareResult').textContent,/总金额一致/);
+  assert.equal(first.get('externalFormulaPreview').children.filter(child=>child.className==='formula-refund').length,1);
+  first.get('standaloneCurrentFormula').value=first.copied();
+  first.get('standaloneExternalFormula').value='20+10-10+30=50';
+  first.get('standaloneCurrentFormula').oninput({inputType:'insertFromPaste'});
+  assert.equal(first.get('standaloneCurrentPreview').children.filter(child=>child.className==='refund-annotation').length,1);
+  first.get('runStandaloneCompare').onclick();
+  assert.match(first.get('standaloneCompareResult').textContent,/总金额一致/);
+  assert.equal(first.get('standaloneCurrentPreview').children.filter(child=>child.className==='refund-annotation').length,1);
   const edge=first.get('edgeFormula');
   first.app.renderFormula([{amount:4,refunded:true},{amount:7,refunded:true},{amount:3}],edge);
   assert.equal(edge.textContent, '4-4+7-7+3=3');

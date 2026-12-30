@@ -214,6 +214,11 @@ function betFormulaRefundStarts(rows) {
   }
   return starts;
 }
+function betFormulaWithRefundLabels(rows) {
+  const terms = betFormulaTerms(rows), starts = betFormulaRefundStarts(rows);
+  const expression = terms.map((value, index) => `${index && Number(value) >= 0 ? '+' : ''}${money(Number(value) || 0)}${starts.has(index - 1) ? '【退单】' : ''}`).join('');
+  return `${expression || '0'}=${money(sumMoney(terms))}`;
+}
 function loadSharedDrawInputs() {
   $('welfareDraw').value = sharedDraws.福彩 || '';
   $('sportsDraw').value = sharedDraws.体彩 || '';
@@ -470,7 +475,7 @@ function formulaComparison() {
     const { currentFlags, externalFlags } = sequenceDifference(currentTerms, externalTerms);
     renderComparedFormula($('dialogBetFormula'), currentTerms, currentTotal, currentFlags, totalsDiffer, refundStarts);
     $('externalFormulaPreview').className = 'dialog-formula';
-    renderComparedFormula($('externalFormulaPreview'), externalTerms, externalTotal, externalFlags, totalsDiffer);
+    renderComparedFormula($('externalFormulaPreview'), externalTerms, externalTotal, externalFlags, totalsDiffer, new Set(parsed.refundStarts || []));
     const counts = values => values.reduce((map, value) => {
       const key = money(value);
       map.set(key, (map.get(key) || 0) + 1);
@@ -507,7 +512,9 @@ function formulaComparison() {
 
 function parseStandaloneFormula(value) {
   const raw = String(value || '');
-  const normalized = raw.replace(/＋/g, '+').replace(/[－−–—]/g, '-').replace(/＝/g, '=');
+  const symbols = raw.replace(/＋/g, '+').replace(/[－−–—]/g, '-').replace(/＝/g, '=');
+  const refundMarkers = [...symbols.matchAll(/【退单】/g)].map(match => ({ start: match.index, end: match.index + match[0].length }));
+  const normalized = symbols.replace(/【退单】/g, marker => ' '.repeat(marker.length));
   if (!normalized.trim()) return null;
   const equalsAt = normalized.indexOf('=');
   const left = equalsAt < 0 ? normalized : normalized.slice(0, equalsAt);
@@ -536,6 +543,23 @@ function parseStandaloneFormula(value) {
   }
   const tail = left.slice(previousEnd);
   if (tail.trim()) return invalid(`算式末尾的“${tail.trim()}”没有对应金额。`, previousEnd, left.length);
+  const refundStarts = [], refundRanges = [];
+  for (const marker of refundMarkers) {
+    if (marker.start >= left.length) return invalid('退单标记应放在算式中的扣减金额后。', marker.start, marker.end);
+    const index = termRanges.findIndex(range => range.end <= marker.start && !left.slice(range.end, marker.start).trim());
+    if (index < 1 || refundStarts.includes(index - 1) || refundStarts.includes(index - 2)
+      || Math.round((terms[index - 1] + terms[index]) * 100) !== 0) {
+      return invalid('退单标记前须有一组金额相同、方向相反的原金额和扣减金额。', marker.start, marker.end);
+    }
+    const first = index - 1;
+    let start = termRanges[first].start;
+    if (first > 0) {
+      const before = termRanges[first - 1].end, operator = left.slice(before, start).search(/[+-]/);
+      if (operator >= 0) start = before + operator;
+    }
+    refundStarts.push(first);
+    refundRanges.push({ start, end: marker.end });
+  }
   if (normalized.indexOf('=', equalsAt + 1) >= 0) return invalid('只能有一个等号，请检查合计。', equalsAt + 1, raw.length);
   let declaredTotal = null;
   let declaredRange = null;
@@ -548,7 +572,7 @@ function parseStandaloneFormula(value) {
     declaredRange = { start: equalsAt + 1 + offset, end: equalsAt + 1 + offset + declared[1].length };
   }
   const totalCents = terms.reduce((sum, term) => sum + Math.round(term * 100), 0);
-  return { raw, terms: terms.length > 1 ? terms : [], total: totalCents / 100, declaredTotal, declaredRange, termRanges };
+  return { raw, terms: terms.length > 1 ? terms : [], total: totalCents / 100, declaredTotal, declaredRange, termRanges, refundStarts, refundRanges };
 }
 
 function limitedStandaloneDifferenceFlags(values, otherCounts, preferredIndexes) {
@@ -570,24 +594,34 @@ function limitedStandaloneDifferenceFlags(values, otherCounts, preferredIndexes)
   return selected;
 }
 
-function renderStandaloneMarkedText(id, raw, ranges) {
+function renderStandaloneMarkedText(id, raw, ranges, refundRanges = []) {
   const editor = $(`standalone${id}Editor`);
   const highlight = $(`standalone${id}Highlight`);
   const preview = $(`standalone${id}Preview`);
   const sorted = ranges.slice().sort((a, b) => a.start - b.start || a.end - b.end);
+  const refunds = refundRanges.slice().sort((a, b) => a.start - b.start || a.end - b.end);
   const fill = target => {
     target.replaceChildren();
+    const appendRegion = (parent, start, end) => {
+      let offset = start;
+      for (const range of sorted) {
+        const from = Math.max(start, range.start), to = Math.min(end, range.end);
+        if (from < offset || from >= to) continue;
+        parent.append(document.createTextNode(raw.slice(offset, from)));
+        const marked = document.createElement('span'); marked.className = 'diff';
+        marked.textContent = raw.slice(from, to); parent.append(marked); offset = to;
+      }
+      parent.append(document.createTextNode(raw.slice(offset, end)));
+    };
     let offset = 0;
-    for (const range of sorted) {
-      if (range.start < offset || range.start >= raw.length) continue;
-      target.append(document.createTextNode(raw.slice(offset, range.start)));
-      const marked = document.createElement('span');
-      marked.className = 'diff';
-      marked.textContent = raw.slice(range.start, range.end);
-      target.append(marked);
-      offset = range.end;
+    for (const refund of refunds) {
+      if (refund.start < offset || refund.end > raw.length) continue;
+      appendRegion(target, offset, refund.start);
+      const marked = document.createElement('span'); marked.className = 'refund-annotation';
+      marked.setAttribute('title', '退单：原金额及对应扣减');
+      appendRegion(marked, refund.start, refund.end); target.append(marked); offset = refund.end;
     }
-    target.append(document.createTextNode(raw.slice(offset)));
+    appendRegion(target, offset, raw.length);
   };
   fill(highlight);
   fill(preview);
@@ -612,8 +646,8 @@ function runStandaloneFormulaComparison() {
     $('standaloneExternalTotal').textContent = external && !external.error ? money(external.total) : '--';
     $('standaloneCurrentTotalBox').classList.remove('diff');
     $('standaloneExternalTotalBox').classList.remove('diff');
-    renderStandaloneMarkedText('Current', currentRaw, current?.ranges || []);
-    renderStandaloneMarkedText('External', externalRaw, external?.ranges || []);
+    renderStandaloneMarkedText('Current', currentRaw, current?.ranges || [], current?.refundRanges || []);
+    renderStandaloneMarkedText('External', externalRaw, external?.ranges || [], external?.refundRanges || []);
     return;
   }
   const totalDiff = Number((external.total - current.total).toFixed(2));
@@ -666,8 +700,8 @@ function runStandaloneFormulaComparison() {
     ...[...flags].map(index => parsed.termRanges[index]),
     ...(parsed.declaredTotal != null && Number((parsed.declaredTotal - parsed.total).toFixed(2)) !== 0 ? [parsed.declaredRange] : [])
   ].filter(Boolean);
-  renderStandaloneMarkedText('Current', currentRaw, markedRanges(current, currentFlags));
-  renderStandaloneMarkedText('External', externalRaw, markedRanges(external, externalFlags));
+  renderStandaloneMarkedText('Current', currentRaw, markedRanges(current, currentFlags), current.refundRanges || []);
+  renderStandaloneMarkedText('External', externalRaw, markedRanges(external, externalFlags), external.refundRanges || []);
   lines.push(totalDiff === 0 ? (currentDeclaredMismatch || externalDeclaredMismatch ? '逐项金额一致，但等号后标注不一致' : '总金额一致')
     : `对比合计${totalDiff > 0 ? '多' : '少'}${money(Math.abs(totalDiff))}`);
   result.className = `compare-result ${mismatch ? 'warn' : 'ok'}`;
@@ -694,6 +728,11 @@ function stripPastedFormulaThousands(field, event) {
     stripPastedFormulaThousands($(id), event);
     resizeStandaloneFormulaInputs();
     if (standaloneComparisonStarted) runStandaloneFormulaComparison();
+    else {
+      const parsed = parseStandaloneFormula($(id).value);
+      const hasRefund = Boolean(parsed?.refundRanges?.length);
+      renderStandaloneMarkedText(id === 'standaloneCurrentFormula' ? 'Current' : 'External', hasRefund ? $(id).value : '', [], parsed?.refundRanges || []);
+    }
   };
 });
 
@@ -10387,7 +10426,7 @@ $('compareBetFormula').onclick = formulaComparison;
 $('externalBetFormula').oninput = formulaComparison;
 $('copyBetFormulaConfirm').onclick = async () => {
   try {
-    await navigator.clipboard.writeText($('dialogBetFormula').textContent.replace(/\s+/g, ''));
+    await navigator.clipboard.writeText(betFormulaWithRefundLabels(entriesForBetBatch()));
     toast('投注加法合计已复制');
   } catch { toast('浏览器未允许复制'); }
 };
