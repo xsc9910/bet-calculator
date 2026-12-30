@@ -6743,6 +6743,14 @@ function parseGroupHeaderRatedAndCounted(value) {
   const numbers=[];for(const line of lines){if(!/^\d{3}(?:[\s、，,.。/+＋\-]+\d{3})*[\s、，,.。/+＋\-]*$/.test(line))return null;numbers.push(...line.match(/\d{3}/g));}
   return {lottery:header[1],rated:rated[1],ratedStake:chineseAmount(rated[2])*2,ratedClaim:Number(rated[3]),numbers,count:Number(count[1]),countClaim:Number(count[2]),claimed:Number(tail[1])};
 }
+function parsePositionThenMixedGroupRows(value) {
+  const lines=String(value||'').trim().split(/\r?\n/).map(s=>s.trim()).filter(Boolean);if(lines.length<6)return null;
+  const marker=/^(福彩|福|体彩|体|排三|排列三|3D)$/i,first=lines[0].match(marker),boundary=lines.findIndex((line,i)=>i>0&&marker.test(line));if(!first||boundary<3)return null;
+  const position=lines.slice(0,boundary).join('\n');if(!lines.slice(1,boundary).some(x=>/^百/.test(x))||!lines.slice(1,boundary).some(x=>/^十/.test(x))||!lines.slice(1,boundary).some(x=>/^个/.test(x)))return null;
+  const lottery=lines[boundary],rows=lines.slice(boundary+1);if(rows.length<2||!rows.some(r=>/组三.*组六|组六.*组三/.test(r))||!rows.some(r=>/(?:直|单)/.test(r)&&/组/.test(r)))return null;
+  if(rows.some(r=>/^(福彩|福|体彩|体|排三|排列三|3D)/i.test(r)))return null;
+  return [position,...rows.map(row=>`${lottery}${row}`)];
+}
 function parseSimpleSingleSelect(value) {
   const text=String(value||'').trim(),lottery='(福彩体彩|福体|福彩|福|体彩|体|排三|排列三|3D)',nums='((?:\\d{3}[\\s、，,.。/;+＋*\\-]+)*\\d{3})',rate='([零〇一二两三四五六七八九十百]+|\\d+(?:\\.\\d+)?)(元|米|块|倍)';
   const suffix=text.match(new RegExp(`^${lottery}?\\s*${nums}\\s*单选\\s*(?:各)?\\s*${rate}\\s*[。.]?$`,'i'));
@@ -6858,7 +6866,7 @@ function parseTrailingLotteryCombinedPools(value) {
   return {pool:m[1],stake:chineseAmount(m[3]),claimed:chineseAmount(m[4]),lottery:m[5]};
 }
 function parseListedDanEach(value) {
-  const m=String(value||'').trim().match(/^(福彩|福|体彩|体|排列三|排三|3D|福体)?\s*([0-9](?:\s*[,，、\/\s]\s*[0-9])+)\s*(?:独胆|独码|胆)\s*各(?:打|买|记)?\s*(\d+(?:\.\d+)?|[零〇一二两三四五六七八九十百]+)\s*(元|米|块|倍)?\s*(福彩|福|体彩|体|排列三|排三|3D|福体)?\s*$/i);
+  const source=String(value||'').trim(),m=source.match(/^(福彩体彩|福体|福彩|福|体彩|体|排列三|排三|3D)?\s*([0-9](?:\s*[,，、\/\s]\s*[0-9])+)\s*(?:独胆|独码|胆)\s*各(?:打|买|记)?\s*(\d+(?:\.\d+)?|[零〇一二两三四五六七八九十百]+)\s*(元|米|块|倍)?\s*(福彩体彩|福体|福彩|福|体彩|体|排列三|排三|3D)?\s*$/i)||source.match(/^(福彩体彩|福体|福彩|福|体彩|体|排列三|排三|3D)?\s*(?:独胆|独码|胆)\s*([0-9](?:\s*[,，、\/\s]\s*[0-9])+)\s*各(?:打|买|记)?\s*(\d+(?:\.\d+)?|[零〇一二两三四五六七八九十百]+)\s*(元|米|块|倍)?\s*(福彩体彩|福体|福彩|福|体彩|体|排列三|排三|3D)?\s*$/i);
   if(!m || (m[1] && m[5] && m[1]!==m[5]))return null;
   return {lottery:m[1]||m[5]||'福',digits:m[2].match(/\d/g),stake:chineseAmount(m[3])*(m[4]==='倍'?10:1)};
 }
@@ -6868,6 +6876,8 @@ function parseDirectAndRotorSubtotalRows(value) {
   return rows.length>=2&&rows.some(r=>r.rotor)&&rows.some(r=>!r.rotor)?{rows,claimed}:null;
 }
 function autoCalculateBet(text, allowCompound = true) {
+  const positionMixed=parsePositionThenMixedGroupRows(text);
+  if(positionMixed){const results=positionMixed.map(p=>autoCalculateBet(p,false));if(results.some(r=>!r.confident||r.amount===''))return {amount:'',claimed:extractClaimedAmount(text),confident:false,reasons:['定位或后续各行投注未能完整识别。'],needs:['请核对每行号码和玩法。']};return {amount:Number(results.reduce((s,r)=>s+Number(r.amount),0).toFixed(2)),claimed:extractClaimedAmount(text),confident:true,calculationAmounts:results.map(r=>r.amount),reasons:positionMixed.map((p,i)=>`${p.replace(/\s+/g,' ')}：${results[i].amount}元`)};}
   const simpleSingleSelect=parseSimpleSingleSelect(text);
   if(simpleSingleSelect)return {amount:Number((simpleSingleSelect.numbers.length*simpleSingleSelect.stake*lotteryTargets(simpleSingleSelect.lottery).length).toFixed(2)),claimed:'',confident:true,reasons:[`${simpleSingleSelect.numbers.length}注单选，各${simpleSingleSelect.stake}元`]};
   const countedBlocks=parseCountedBlocksWithPosition(text);
@@ -8242,6 +8252,8 @@ function settleDanTuoParts(entry, lottery, draw, parts) {
 }
 
 function scanEntryForDraw(entry, lottery, draw) {
+  const positionMixed=parsePositionThenMixedGroupRows(entry.original);
+  if(positionMixed&&/^\d{3}$/.test(draw)){if(positionMixed.some(p=>!autoCalculateBet(p,false).confident))return [];return positionMixed.flatMap((part,index)=>scanEntryForDraw({...entry,original:part,amount:autoCalculateBet(part,false).amount},lottery,draw).map(w=>({...w,id:`${w.id}-positionmixed-${index}`})));}
   const simpleSingleSelect=parseSimpleSingleSelect(entry.original);
   if(simpleSingleSelect&&/^\d{3}$/.test(draw)){if(!lotteryTargets(simpleSingleSelect.lottery).includes(lottery))return [];return simpleSingleSelect.numbers.filter(n=>n===draw).map((n,i)=>makeWinningEntry(entry,lottery,plays.direct.name,n,simpleSingleSelect.stake,plays.direct.prize/plays.direct.base,i));}
   const countedBlocks=parseCountedBlocksWithPosition(entry.original);
