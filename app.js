@@ -6248,6 +6248,32 @@ function parseGroupSixDirectRotors(value) {
   return {lottery:m[1],numbers,stake:perNumber,claimed:m[5]==null?'':Number(m[5])};
 }
 
+function parseExplicitSingleSelectRows(value) {
+  const text=String(value||'').replace(/\\(?=\s*\r?\n)/g,'').trim();
+  const lines=text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  const marker=/^(福彩体彩|福体|福彩|体彩|排列三|排三|3\s*[Dd]|[福褔体體排])\s*[:：,，]?\s*/i;
+  const rate='([零〇一二两三四五六七八九十百]+|\\d+(?:\\.\\d+)?)\\s*(倍|元|米|块|毛|角)';
+  const nums='(\\d{3}(?:[\\s、，,.。/＋+!！-]+\\d{3})*)';
+  let lottery='福彩',parts=[],pending=null,claimed=extractClaimedAmount(text),recognized=false;
+  const stake=(n,u)=>chineseAmount(n)*(u==='倍'?2:/毛|角/.test(u)?0.1:1);
+  for(let line of lines){
+    if(/^(?:合计|总计|共计|共|合)\s*[:：]?\s*\d+(?:\.\d+)?\s*(?:元|米|块)?$/.test(line))continue;
+    const mark=line.match(marker);if(mark){if(pending)return null;lottery=mark[1];line=line.slice(mark[0].length).trim();if(!line)continue;}
+    if(pending){if(!new RegExp(`^${nums}$`).test(line))return null;parts.push({lottery:pending.lottery,numbers:line.match(/\d{3}/g),direct:pending.direct,group:0});pending=null;recognized=true;continue;}
+    let m=line.match(new RegExp(`^单(?:选)?\\s*(?:各(?:打|买|记)?)?\\s*${rate}\\s*${nums}$`));
+    if(m){parts.push({lottery,numbers:m[3].match(/\d{3}/g),direct:stake(m[1],m[2]),group:0});recognized=true;continue;}
+    m=line.match(new RegExp(`^单(?:选)?\\s*(?:各(?:打|买|记)?)?\\s*${rate}$`));
+    if(m){pending={lottery,direct:stake(m[1],m[2])};continue;}
+    m=line.match(new RegExp(`^${nums}\\s*单选\\s*(?:各)?\\s*${rate}\\s*组选\\s*(?:各)?\\s*${rate}$`));
+    if(m){parts.push({lottery,numbers:m[1].match(/\d{3}/g),direct:stake(m[2],m[3]),group:stake(m[4],m[5])});recognized=true;continue;}
+    const segment=new RegExp(`\\s*${nums}\\s*单选\\s*(?:各)?\\s*${rate}\\s*`,'y');
+    let pos=0,rows=[];while(pos<line.length){segment.lastIndex=pos;const part=segment.exec(line);if(!part||part.index!==pos)break;rows.push({lottery,numbers:part[1].match(/\d{3}/g),direct:stake(part[2],part[3]),group:0});pos=segment.lastIndex;}
+    if(pos===line.length&&rows.length>=2){parts.push(...rows);recognized=true;continue;}
+    return null;
+  }
+  return recognized&&!pending&&parts.length?{parts,claimed}:null;
+}
+
 function parseBasicHeadedBlocks(value) {
   const text=normalizeAuditNotation(String(value));
   const lines=text.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
@@ -6994,6 +7020,8 @@ function parseDirectAndRotorSubtotalRows(value) {
   return rows.length>=2&&rows.some(r=>r.rotor)&&rows.some(r=>!r.rotor)?{rows,claimed}:null;
 }
 function autoCalculateBet(text, allowCompound = true) {
+  const explicitSingle=parseExplicitSingleSelectRows(text);
+  if(explicitSingle){const amounts=explicitSingle.parts.map(p=>p.numbers.length*(p.direct+p.group)*lotteryTargets(p.lottery).length);return {amount:Number(amounts.reduce((a,b)=>a+b,0).toFixed(2)),claimed:explicitSingle.claimed,confident:true,calculationAmounts:amounts,reasons:explicitSingle.parts.map(p=>`${p.lottery}${p.numbers.length}注，直选各${p.direct}元${p.group?`，组选各${p.group}元`:''}`)};}
   const rawAdjacentDirect=parseAdjacentNumberPlaySegments(text);
   if(rawAdjacentDirect&&rawAdjacentDirect.length>=2&&rawAdjacentDirect.every(p=>p.direct>0&&!p.group))return {amount:Number(rawAdjacentDirect.reduce((s,p)=>s+p.numbers.length*p.direct*lotteryTargets(p.lottery).length,0).toFixed(2)),claimed:extractClaimedAmount(text),confident:true,calculationAmounts:rawAdjacentDirect.map(p=>p.numbers.length*p.direct*lotteryTargets(p.lottery).length),reasons:rawAdjacentDirect.map(p=>`${p.lottery}${p.numbers.join('、')}直选各${p.direct}元`)};
   const rewrittenTwoCode=rewriteHeadedTwoCodeShared(text);
@@ -8389,6 +8417,8 @@ function settleDanTuoParts(entry, lottery, draw, parts) {
 
 function scanEntryForDraw(entry, lottery, draw) {
   if (entry.refunded) return [];
+  const explicitSingle=parseExplicitSingleSelectRows(entry.original);
+  if(explicitSingle&&/^\d{3}$/.test(draw)){const wins=[],set=new Set(draw),sorted=[...draw].sort().join('');for(const part of explicitSingle.parts){if(!lotteryTargets(part.lottery).includes(lottery))continue;for(const n of part.numbers){if(n===draw&&part.direct)wins.push(makeWinningEntry(entry,lottery,plays.direct.name,n,part.direct,plays.direct.prize/plays.direct.base,wins.length));if(part.group&&set.size>1&&[...n].sort().join('')===sorted){const play=set.size===2?plays.group3:plays.group6;wins.push(makeWinningEntry(entry,lottery,play.name,n,part.group,play.prize/play.base,wins.length));}}}return wins;}
   const rawAdjacentDirect=parseAdjacentNumberPlaySegments(entry.original);
   if(rawAdjacentDirect&&rawAdjacentDirect.length>=2&&rawAdjacentDirect.every(p=>p.direct>0&&!p.group)&&/^\d{3}$/.test(draw)){const wins=[];for(const part of rawAdjacentDirect)if(lotteryTargets(part.lottery).includes(lottery))for(const n of part.numbers)if(n===draw)wins.push(makeWinningEntry(entry,lottery,plays.direct.name,n,part.direct,plays.direct.prize/plays.direct.base,wins.length));return wins;}
   const rewrittenTwoCode=rewriteHeadedTwoCodeShared(entry.original);
