@@ -4984,7 +4984,7 @@ function parseExplicitGroupSelectionMoney(text) {
   const lottery = '(福彩体彩|福体|福彩|福|褔|体彩|体|體|排列三|排三|3\\s*[Dd])';
   const value = '([零〇一二两三四五六七八九十]+|\\d+(?:\\.\\d+)?)';
   const unit = '(毛|角|元|米|块)?';
-  const pattern = new RegExp(`^${lottery}?\\s*(?:组选|组六|组三|组)\\s*((?:\\d{3}\\s*(?:---|[、，,。\\s-]+)\\s*)*\\d{3})\\s*(?:(各打|每注|打|各)\\s*)?(?:一(?:注|组|码)?\\s*)?${value}\\s*${unit}$`, 'i');
+  const pattern = new RegExp(`^${lottery}?\\s*(?:组选|组六|组三|组)\\s*(\\d{3}(?:[、，,。\\s-]+\\d{3})*)\\s*(?:(各打|每注|打|各)\\s*)?(?:一(?:注|组|码)?\\s*)?${value}\\s*${unit}$`, 'i');
   const match = source.match(pattern);
   if (!match || (!match[3] && !match[5])) return null;
   const selections = match[2].match(/\d{3}/g) || [];
