@@ -5608,10 +5608,12 @@ function parseDanAndUnspecifiedGroup3(text) {
     const dan=body.match(/^(?:([0-9])\s*的\s*胆|(?:独|毒)?胆(?:码)?\s*([0-9]))\s*[,，:：]?\s*(?:打|记|买)?\s*([零〇一二两三四五六七八九十百]+|\d+(?:\.\d+)?)\s*(倍|元|米|块|毛|角)?$/);
     const group=body.match(/^组三\s*[,，:：]?\s*(?:打|记|买)?\s*([零〇一二两三四五六七八九十百]+|\d+(?:\.\d+)?)\s*(倍|元|米|块|毛|角)?$/);
     const category=body.match(/^和值\s*([大小单双])\s*[,，:：]?\s*(?:打|记|买)?\s*([零〇一二两三四五六七八九十百]+|\d+(?:\.\d+)?)\s*(元|米|块|毛|角)?$/);
-    if(!dan&&!group&&!category)return null;
-    const number=dan?dan[3]:group?group[1]:category[2],unit=dan?dan[4]:group?group[2]:category[3],stake=chineseAmount(number)*(unit==='倍'?10:/毛|角/.test(unit||'')?0.1:1);
+    const sum=body.match(/^和值\s*(\d{1,2})(?:\s*点)?(?:\s*[,，:：]\s*|\s+)(?:打|记|买)?\s*([零〇一二两三四五六七八九十百]+|\d+(?:\.\d+)?)\s*(倍|元|米|块|毛|角)?$/);
+    if(!dan&&!group&&!category&&!sum)return null;
+    if(sum&&Number(sum[1])>27)return null;
+    const number=dan?dan[3]:group?group[1]:category?category[2]:sum[2],unit=dan?dan[4]:group?group[2]:category?category[3]:sum[3],stake=chineseAmount(number)*(unit==='倍'?10:/毛|角/.test(unit||'')?0.1:1);
     if(!(stake>0))return null;
-    parts.push({lottery,type:dan?'胆':group?'组三全包':`和值${category[1]}`,selection:dan?(dan[1]||dan[2]):'',stake,amount:Number((stake*lotteryTargets(lottery).length).toFixed(2))});
+    parts.push({lottery,type:dan?'胆':group?'组三全包':category?`和值${category[1]}`:'和值',selection:dan?(dan[1]||dan[2]):sum?sum[1]:'',stake,amount:Number((stake*lotteryTargets(lottery).length).toFixed(2))});
   }
   if(!parts.some(part=>part.type==='胆')||!parts.some(part=>part.type==='组三全包'))return null;
   return {parts,claimed:extractClaimedAmount(normalized)};
@@ -8428,7 +8430,7 @@ function scanEntryForDraw(entry, lottery, draw) {
   const headedPoolAmount=parseHeadedGroupPoolAmount(entry.original);
   if(headedPoolAmount&&/^\d{3}$/.test(draw)){if(!lotteryTargets(headedPoolAmount.lottery).includes(lottery))return [];const set=new Set(draw),p=plays[headedPoolAmount.type];if(set.size!==(headedPoolAmount.type==='group3Multi'?2:3)||![...set].every(d=>headedPoolAmount.pool.includes(d)))return [];return [makeWinningEntry(entry,lottery,p.name,headedPoolAmount.pool,headedPoolAmount.stake,p.prizeBySize[headedPoolAmount.pool.length]/p.base,0)];}
   const rawDanPack=parseDanAndUnspecifiedGroup3(entry.original);
-  if(rawDanPack&&/^\d{3}$/.test(draw))return rawDanPack.parts.flatMap((part,index)=>{if(!lotteryTargets(part.lottery).includes(lottery)||part.type.startsWith('和值'))return [];const bet=part.type==='胆'?`${lottery}独胆${part.selection} ${part.stake}元`:`${lottery}组三全包${part.stake}元`;return scanEntryForDraw({...entry,original:bet,amount:part.stake},lottery,draw).map(w=>({...w,id:`${w.id}-rawdan-${index}`}));});
+  if(rawDanPack&&/^\d{3}$/.test(draw))return rawDanPack.parts.flatMap((part,index)=>{if(!lotteryTargets(part.lottery).includes(lottery))return [];if(part.type==='和值'){const sum=[...draw].reduce((n,d)=>n+Number(d),0);return sum===Number(part.selection)&&plays.sum.prizes[sum]?[makeWinningEntry(entry,lottery,plays.sum.name,part.selection,part.stake,plays.sum.prizes[sum]/plays.sum.base,index)]:[];}if(part.type.startsWith('和值'))return [];const bet=part.type==='胆'?`${lottery}独胆${part.selection} ${part.stake}元`:`${lottery}组三全包${part.stake}元`;return scanEntryForDraw({...entry,original:bet,amount:part.stake},lottery,draw).map(w=>({...w,id:`${w.id}-rawdan-${index}`}));});
   const rawGroupDanFly=parseGroupDanFlyCombination(entry.original);
   if(rawGroupDanFly&&/^\d{3}$/.test(draw))return rawGroupDanFly.parts.flatMap((part,index)=>{const targets=lotteryTargets(part.original);if(!targets.includes(lottery))return [];return scanEntryForDraw({...entry,original:part.original.replace(/福体|福彩体彩/g,lottery),amount:part.amount/targets.length},lottery,draw).map(w=>({...w,id:`${w.id}-rawgroup-${index}`}));});
   const directRateFormula=parseHeadedDirectRateFormula(entry.original);
