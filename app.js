@@ -5445,6 +5445,8 @@ function findConcatenatedSingleNumbers(value) {
       if (token[0].length < 4) continue;
       const start = token.index, end = start + token[0].length;
       const before = line.slice(Math.max(0, start - 10), start), after = line.slice(end);
+      // 算式右侧是报出的金额，不是连写的投注号码。
+      if (/(?:\d+(?:\.\d+)?\s*(?:\\?\*|×|x|X|＋|\+)\s*)+\d+(?:\.\d+)?\s*[=＝]\s*$/.test(line.slice(0, start)) && /^\s*(?:元|米|块)?\s*(?:$|[，,。；;！!])/.test(after)) continue;
       // “合3590”是尾部合计，不是连写号码；仅在合计确实位于段尾时豁免。
       if (/(?:(?<![总合])合|总(?:的)?)\s*[:：]?\s*$/.test(before) && /^\s*(?:元|米|块)?\s*(?:(?:福彩|福体|福彩体彩|福|体彩|体|排列三|排三|排|3\s*[Dd])\s*)?(?:$|[！!；;。])/.test(after)) continue;
       if (token[0].length % 3 !== 0 && new Set(token[0]).size === token[0].length && /^\s*[/／]\s*(?:\d+(?:\.\d+)?|[零〇一二两三四五六七八九十百]+)\s*(?:元|米|块|毛|角)\s*$/.test(after) && /^\s*$/.test(before)) continue;

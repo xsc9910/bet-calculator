@@ -1,0 +1,14 @@
+const fs=require('fs');
+const el=()=>({value:'',checked:false,options:[],style:{},classList:{add(){},remove(){},toggle(){}},addEventListener(){},setAttribute(){},append(){},replaceChildren(){},querySelectorAll(){return []}});
+const assert=require('assert/strict');
+const api=Function('localStorage','document','confirm','navigator',fs.readFileSync('app.js','utf8')+';return {autoCalculateBet,calculateActualNoteCount,findConcatenatedSingleNumbers};')({getItem(){return null},setItem(){}},{getElementById:el,querySelectorAll(){return []},createElement:el},()=>false,{});
+const numbers=`014 015 016 017 018 019 025 034 035 036 037 038 041 043 045 048 051 052 053 054 056 057 058 059 061 063 065 071 073 075 079 081 083 084 085 089 091 095 097 098 104 105 106 107 108 109 123 132 135 136 137 140 145 146 150 153 154 156 157 158 159 160 163 164 165 168 169 170 173 175 178 179 180 185 186 187 190 195 196 197 205 213 231 250 257 258 259 275 279 285 289 295 297 298 304 305 306 307 308 312 315 316 317 321 340 345 346 350 351 354 356 357 358 359 360 361 364 365 368 369 370 371 375 378 379 380 385 386 387 395 396 397 401 403 405 408 410 415 416 430 435 436 450 451 453 456 458 459 461 463 465 468 480 485 486 495 501 502 503 504 506 507 508 509 510 513 514 516 517 518 519 520 527 528 529 530 531 534 536 537 538 539 540 541 543 546 548 549 560 561 563 564 568 569 570 571 572 573 578 579 580 581 582 583 584 586 587 589 590 591 592 593 594 596 597 598 601 603 605 610 613 614 615 618 619 630 631 634 635 638 639 641 643 645 648 650 651 653 654 658 659 681 683 684 685 691 693 695 701 703 705 709 710 713 715 718 719 725 729 730 731 735 738 739 750 751 752 753 758 759 781 783 785 790 791 792 793 795 801 803 804 805 809 810 815 816 817 825 829 830 835 836 837 840 845 846 850 851 852 853 854 856 857 859 861 863 864 865 871 873 875 890 892 895 901 905 907 908 910 915 916 917 925 927 928 935 936 937 945 950 951 952 953 954 956 957 958 961 963 965 970 971 972 973 975 980 982 985`;
+const text=numbers+'福348注直5米348*5=1740';
+assert.equal(numbers.split(/\s+/).length,348);
+assert.equal(new Set(numbers.split(/\s+/)).size,348);
+assert.equal(api.calculateActualNoteCount(text),348);
+assert.deepEqual([api.autoCalculateBet(text).amount,api.autoCalculateBet(text).claimed,api.autoCalculateBet(text).confident],[1740,1740,true]);
+for (const s of ['福123 456直5元2*5=1000','福123 456直5元2×5＝1000','福123 456直5元2\\*5=1000']) assert.equal(api.findConcatenatedSingleNumbers(s).length,0,s);
+assert.deepEqual(api.findConcatenatedSingleNumbers('福123 456789 234直5元3*5=1500').map(x=>x.value),['456789']);
+assert.equal(api.autoCalculateBet(text.replace('348*5=1740','348*5=1741')).claimed,1741);
+console.log('PASS counted direct list and formula result highlighting');
