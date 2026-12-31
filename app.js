@@ -96,9 +96,23 @@ function saveWinningState(nextEntries, nextDraws = batchDraws, nextSharedDraws =
 function saveEntries() { saveWinningState(entries); }
 function loadBetEntries() {
   try {
-    const saved = JSON.parse(localStorage.getItem(BET_STORAGE_KEY));
-    // 加载只读取，不筛除、不重排、更不回写，避免代码更新影响用户历史记录。
-    return Array.isArray(saved) ? saved : [];
+    const raw = localStorage.getItem(BET_STORAGE_KEY);
+    const saved = JSON.parse(raw);
+    if (!Array.isArray(saved)) return [];
+    // 只清理明确标记为布尔值 true 的历史退单；先保存完整原始备份。
+    if (!saved.some(entry => entry && entry.refunded === true)) return saved;
+    try {
+      const backupKey = `${BET_STORAGE_KEY}-refunded-backups`;
+      const previous = localStorage.getItem(backupKey);
+      const backups = previous === null ? [] : JSON.parse(previous);
+      if (!Array.isArray(backups)) return saved;
+      backups.push({ createdAt: new Date().toISOString(), data: raw });
+      localStorage.setItem(backupKey, JSON.stringify(backups));
+      if (localStorage.getItem(BET_STORAGE_KEY) !== raw) return saved;
+      const kept = saved.filter(entry => !entry || entry.refunded !== true);
+      localStorage.setItem(BET_STORAGE_KEY, JSON.stringify(kept));
+      return kept;
+    } catch { return saved; }
   } catch { return []; }
 }
 let betRecordIndexCache = null;

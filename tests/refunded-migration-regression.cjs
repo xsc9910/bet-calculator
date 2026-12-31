@@ -1,0 +1,22 @@
+const assert=require('assert/strict');
+const fs=require('fs');
+const source=fs.readFileSync('app.js','utf8');
+const start=source.indexOf('function loadBetEntries() {');
+const end=source.indexOf('\nlet betRecordIndexCache',start);
+assert.ok(start>=0&&end>start);
+const load=Function('localStorage','BET_STORAGE_KEY',source.slice(start,end)+';return loadBetEntries();');
+function storage(initial={},failBackup=false){const map=new Map(Object.entries(initial));return {map,getItem:k=>map.has(k)?map.get(k):null,setItem(k,v){if(failBackup&&k.endsWith('-refunded-backups'))throw Error('quota');map.set(k,String(v));}};}
+const rows=[{id:'a',batchId:'one',amount:20},{id:'b',batchId:'one',amount:10,refunded:true},{id:'c',batchId:'two',amount:30,refunded:false},{id:'d',amount:2,refunded:'true'},{id:'e',batchId:'two',amount:5,refunded:true}];
+const raw=JSON.stringify(rows), expected=[rows[0],rows[2],rows[3]];
+const s=storage({bets:raw});
+assert.deepEqual(load(s,'bets'),expected);
+assert.deepEqual(JSON.parse(s.map.get('bets')),expected);
+assert.equal(JSON.parse(s.map.get('bets-refunded-backups'))[0].data,raw);
+assert.deepEqual(load(s,'bets'),expected);
+assert.equal(JSON.parse(s.map.get('bets-refunded-backups')).length,1);
+const fail=storage({bets:raw},true);assert.deepEqual(load(fail,'bets'),rows);assert.equal(fail.map.get('bets'),raw);
+const corrupt=storage({bets:raw,'bets-refunded-backups':'bad'});assert.deepEqual(load(corrupt,'bets'),rows);assert.equal(corrupt.map.get('bets'),raw);
+const only=storage({bets:JSON.stringify([rows[1]])});assert.deepEqual(load(only,'bets'),[]);
+const noChange=storage({bets:JSON.stringify(expected)});assert.deepEqual(load(noChange,'bets'),expected);assert.equal(noChange.map.has('bets-refunded-backups'),false);
+const invalid=storage({bets:'bad'});assert.deepEqual(load(invalid,'bets'),[]);assert.equal(invalid.map.get('bets'),'bad');
+console.log('PASS refunded migration, strict flags, backups, failure and idempotency');

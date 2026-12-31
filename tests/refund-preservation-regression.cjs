@@ -100,9 +100,9 @@ try {
   assert.equal(edge.textContent, '4-4+7-7+3=3');
   assert.deepEqual(edge.children.filter(child=>child.className==='formula-refund').map(child=>child.textContent), ['4-4','+7-7']);
   const reloaded=createApp(); reloaded.app.render();
-  assert.equal(reloaded.app.rows()[1].refunded, true);
-  assert.deepEqual(reloaded.app.terms('one'), [20,10,-10,30]);
-  assert.equal(reloaded.get('betFormulaText').textContent, '20+10-10+30=50');
+  assert.deepEqual(reloaded.app.rows().map(row=>row.id),['a','c','d']);
+  assert.deepEqual(reloaded.app.terms('one'), [20,30]);
+  assert.equal(reloaded.get('betFormulaText').textContent, '20+30=50');
   const removed=createApp(); removed.app.seed();
   const choose=()=>removed.get('betPreviewList').onclick({target:{closest:selector=>selector==='.preview-refund'?{dataset:{id:'b',record:'2'}}:null}});
   choose();
