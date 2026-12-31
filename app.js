@@ -9849,15 +9849,14 @@ $('betPreviewList').onclick = event => {
   }
   const refundButton = event.target.closest('.preview-refund');
   if (!refundButton) return;
-  if (!confirm(`确定退掉第${refundButton.dataset.record}条投注？`)) return;
   const refunded = betEntries.find(entry => entry.id === refundButton.dataset.id);
   if (!refunded || refunded.refunded) return;
+  if (!confirm(`确定退掉第${refundButton.dataset.record}条投注？\n金额：${money(Number(refunded.amount) || 0)}元\n退单后该记录将删除，无法恢复。`)) return;
   saveWinningState(entries.filter(entry => sourceBetForWinningEntry(entry)?.id !== refunded.id));
-  betEntries = betEntries.map(entry => entry.id === refunded.id
-    ? { ...entry, refunded: true, refundedAt: new Date().toISOString() } : entry);
+  betEntries = betEntries.filter(entry => entry.id !== refunded.id).map((entry, index) => ({ ...entry, record: index + 1 }));
   saveBetEntries();
   render();
-  toast('该条投注已退掉');
+  toast('已退单，该记录已删除');
 };
 $('calculatedBetAmount').oninput = updateBetCheck;
 $('claimedBetAmount').oninput = updateBetCheck;

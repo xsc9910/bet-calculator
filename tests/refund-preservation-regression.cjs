@@ -22,6 +22,7 @@ function createApp() {
       betEntries=[{id:'a',batchId:'one',record:1,original:'福123直20元',amount:20},{id:'b',batchId:'one',record:2,original:'福456直10元',amount:10},{id:'c',batchId:'one',record:3,original:'福789直30元',amount:30},{id:'d',batchId:'two',record:4,original:'福456直5元',amount:5}];saveBetEntries();
       saveWinningState([{id:'auto-win-b-福彩-0',sourceBetId:'b',batchId:'one',lottery:'福彩',prize:9500},{id:'auto-win-d-福彩-0',sourceBetId:'d',batchId:'two',lottery:'福彩',prize:4750}]);render(); },
     rows:()=>betEntries, wins:()=>entries, terms:filter=>betFormulaTerms(entriesForBetBatch(filter)), summary:batchSummary, scan:scanEntryForDraw, render,
+    historicalRefund() { betEntries=betEntries.map(entry=>entry.id==='b'?{...entry,refunded:true}:entry);saveBetEntries();saveWinningState(entries.filter(entry=>entry.sourceBetId!=='b'));render(); },
     renderFormula(rows, target) { const terms=betFormulaTerms(rows); renderComparedFormula(target,terms,sumMoney(terms),new Set(),false,betFormulaRefundStarts(rows)); },
     labels:betFormulaWithRefundLabels, parse:parseStandaloneFormula
   };`)(localStorage, document, () => true, { clipboard: { writeText(value) { copied=value; return Promise.resolve(); } } });
@@ -30,7 +31,7 @@ function createApp() {
 const oldTimeout = global.setTimeout; global.setTimeout = fn => { fn(); return 0; };
 try {
   const first = createApp(); first.app.seed();
-  first.get('betPreviewList').onclick({ target: { closest: selector => selector === '.preview-refund' ? {dataset:{id:'b',record:'2'}} : null } });
+  first.app.historicalRefund();
   assert.deepEqual(first.app.rows().map(row=>row.id), ['a','b','c','d']);
   assert.deepEqual(first.app.rows().map(row=>row.record), [1,2,3,4]);
   assert.equal(first.app.rows()[1].refunded, true);
@@ -61,6 +62,24 @@ try {
   assert.ok(first.app.parse('20【退单】=20').error);
   assert.ok(first.app.parse('20=20【退单】').error);
   assert.deepEqual(first.app.parse('20+10-10+30=50').refundStarts,[]);
+  let seed=94121;
+  const random=()=>{seed=(seed*48271)%2147483647;return seed;};
+  for(let trial=0;trial<1000;trial++){
+    const rows=Array.from({length:1+random()%20},()=>({amount:((random()%40001)-20000)/100,refunded:random()%3===0}));
+    const copied=first.app.labels(rows),parsed=first.app.parse(copied),plain=first.app.parse(copied.replace(/退/g,''));
+    const expected=rows.reduce((sum,row)=>sum+(row.refunded?0:Math.round(row.amount*100)),0)/100;
+    assert.ok(!parsed.error,JSON.stringify({rows,copied,parsed}));
+    assert.equal(parsed.total,expected,JSON.stringify({rows,copied,parsed}));
+    assert.equal(parsed.declaredTotal,expected,JSON.stringify({rows,copied,parsed}));
+    assert.equal(plain.total,expected,JSON.stringify({rows,copied,plain}));
+    assert.equal(parsed.refundStarts.length,rows.filter(row=>row.refunded).length);
+  }
+  const longRows=Array.from({length:1000},(_,index)=>({amount:(index%997+1)/100,refunded:index%2===0}));
+  const longCopy=first.app.labels(longRows),longParsed=first.app.parse(longCopy);
+  assert.ok(!longParsed.error);
+  assert.equal(longParsed.refundStarts.length,500);
+  assert.equal(longParsed.total,longRows.reduce((sum,row)=>sum+(row.refunded?0:Math.round(row.amount*100)),0)/100);
+  assert.equal(longParsed.declaredTotal,longParsed.total);
   first.get('externalBetFormula').value='20+10-10+30=50';
   first.get('compareBetFormula').onclick();
   assert.match(first.get('betCompareResult').textContent, /总金额一致/);
@@ -84,5 +103,18 @@ try {
   assert.equal(reloaded.app.rows()[1].refunded, true);
   assert.deepEqual(reloaded.app.terms('one'), [20,10,-10,30]);
   assert.equal(reloaded.get('betFormulaText').textContent, '20+10-10+30=50');
+  const removed=createApp(); removed.app.seed();
+  const choose=()=>removed.get('betPreviewList').onclick({target:{closest:selector=>selector==='.preview-refund'?{dataset:{id:'b',record:'2'}}:null}});
+  choose();
+  assert.deepEqual(removed.app.rows().map(row=>row.id),['a','c','d']);
+  assert.deepEqual(removed.app.rows().map(row=>row.record),[1,2,3]);
+  assert.deepEqual(removed.app.terms('one'),[20,30]);
+  assert.deepEqual(removed.app.summary('one'),{count:2,total:50});
+  assert.deepEqual(removed.app.summary('two'),{count:1,total:5});
+  assert.deepEqual(removed.app.wins().map(win=>win.sourceBetId),['d']);
+  assert.equal(removed.get('betFormulaText').textContent,'20+30=50');
+  const removedReload=createApp(); removedReload.app.render();
+  assert.deepEqual(removedReload.app.rows().map(row=>row.id),['a','c','d']);
+  assert.deepEqual(removedReload.app.wins().map(win=>win.sourceBetId),['d']);
   console.log('PASS refund preserves order, batches, formula, winnings and reload');
 } finally { global.setTimeout = oldTimeout; }
