@@ -5933,6 +5933,15 @@ function parseListedStickyBets(value) {
 function rewriteStructuredCommonBets(value) {
   const raw=String(value).replace(/\\(?=\s*\r?\n)/g,'').replace(/&#(?:x0?9|x20|9|32);|&nbsp;/gi,' '),text=raw.trim();
   const marker='(福彩体彩|福体|福彩|体彩|排列三|排三|3\\s*[Dd]|[福褔体體排])',amt='([零〇一二两三四五六七八九十百]+|\\d+(?:\\.\\d+)?)\\s*(倍|元|米|块|毛|角)?';
+  const basicAndLeopard = text.match(/^(?:(福彩|体彩|排列三|排三|[福褔体體排])\s*[:：]?\s*)?(\d{3}(?:[\s、，,.。/+＋-]+\d{3})*)\s*([零〇一二两三四五六七八九十百\d]+\s*(?:直|单)\s*[零〇一二两三四五六七八九十百\d]+\s*组)\s*[,，;；]?\s*((\d)\5\5)\s*([零〇一二两三四五六七八九十百\d]+)\s*倍\s*(福彩|体彩|排列三|排三|[福褔体體排])?\s*$/);
+  if (basicAndLeopard && (!basicAndLeopard[1] || !basicAndLeopard[7])) {
+    const [, prefix, picks, play, leopard, , times, suffix] = basicAndLeopard;
+    const lottery = prefix || suffix || '福彩';
+    return {
+      parts: [`${lottery} ${picks.match(/\d{3}/g).join(' ')} ${play}`, `${lottery} ${leopard} 直${times}倍`],
+      claimed: ''
+    };
+  }
   const rotorHeaderSections = text.split(/\r?\n(?=[ \t]*(?:福彩体彩|福体|福彩|体彩|排列三|排三|[福褔体體排])\s*(?:直选|直|单)\s*\d)/);
   const rotorSections = rotorHeaderSections.map(section => section.trim().match(
     /^(福彩体彩|福体|福彩|体彩|排列三|排三|[福褔体體排])\s*(?:直选|直|单)\s*(\d+(?:\.\d+)?)\s*(元|米|块|毛|角)\s*(?:转子|转圈|全倒)\s*([零〇一二两三四五六七八九十百]+|\d+(?:\.\d+)?)\s*倍\s*\r?\n\s*(\d{3}(?:[\s、，,.。/+＋;；-]+\d{3})*)\s*$/));
