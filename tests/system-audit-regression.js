@@ -5,6 +5,7 @@ const api=Function('localStorage','document','confirm','navigator',fs.readFileSy
   {getItem(){return null;},setItem(){}},{getElementById:element,querySelectorAll(){return [];},createElement:element},()=>false,{}
 );
 const cases=[
+  {name:'前置复式单价与百十个位',text:'福复试1米\n百45678\n十13457\n个13478',amount:125,claimed:'',wins:[['福彩','413',950],['福彩','001',0],['体彩','413',0]]},
   {name:'加号分隔直组与紧接的豹子倍数',text:'559+550三直二组555一倍福',amount:22,claimed:'',wins:[['福彩','559',6940],['福彩','550',6940],['福彩','555',1900],['体彩','555',0]]},
   {name:'前段小计不当作整条合计',text:'福\n408\n5直5组合计20\n048组三50',amount:70,claimed:'',wins:[]},
   {name:'行尾号码接下一段',text:'福112.121 一直一组，123 234\n123 345直组各1米，16',amount:16,claimed:16,wins:[['福彩','123',2210],['福彩','112',3140]]},

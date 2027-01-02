@@ -5933,6 +5933,14 @@ function parseListedStickyBets(value) {
 function rewriteStructuredCommonBets(value) {
   const raw=String(value).replace(/\\(?=\s*\r?\n)/g,'').replace(/&#(?:x0?9|x20|9|32);|&nbsp;/gi,' '),text=raw.trim();
   const marker='(福彩体彩|福体|福彩|体彩|排列三|排三|3\\s*[Dd]|[福褔体體排])',amt='([零〇一二两三四五六七八九十百]+|\\d+(?:\\.\\d+)?)\\s*(倍|元|米|块|毛|角)?';
+  const pricedPositionHeader = text.match(/^(福彩|体彩|排列三|排三|福体|福彩体彩|[福褔体體排])\s*[:：]?\s*(?:复试|复式)\s*(\d+(?:\.\d+)?)\s*(元|米|块|毛|角)\s+(百位?\s*[:：]?\s*\d+)\s+(十位?\s*[:：]?\s*\d+)\s+(个位?\s*[:：]?\s*\d+)(?:\s*(?:合计|总计|共计|共)\s*[:：]?\s*(\d+(?:\.\d+)?)\s*(?:元|米|块)?)?$/);
+  if (pricedPositionHeader) {
+    const [, lottery, rate, unit, hundreds, tens, ones, total] = pricedPositionHeader;
+    return {
+      parts: [`${lottery} ${hundreds} ${tens} ${ones} 各${rate}${unit}`],
+      claimed: total == null ? '' : Number(total)
+    };
+  }
   const basicAndLeopard = text.match(/^(?:(福彩|体彩|排列三|排三|[福褔体體排])\s*[:：]?\s*)?(\d{3}(?:[\s、，,.。/+＋-]+\d{3})*)\s*([零〇一二两三四五六七八九十百\d]+\s*(?:直|单)\s*[零〇一二两三四五六七八九十百\d]+\s*组)\s*[,，;；]?\s*((\d)\5\5)\s*([零〇一二两三四五六七八九十百\d]+)\s*倍\s*(福彩|体彩|排列三|排三|[福褔体體排])?\s*$/);
   if (basicAndLeopard && (!basicAndLeopard[1] || !basicAndLeopard[7])) {
     const [, prefix, picks, play, leopard, , times, suffix] = basicAndLeopard;
